@@ -65,7 +65,7 @@ public class ContaService {
 
     public BigDecimal consultaLimite(String token){
         Conta conta = buscaContaDoToken(token);
-        return conta.getLimiteCartao();
+        return conta.getLimiteCartao() == null ? BigDecimal.ZERO : conta.getLimiteCartao();
     }
 
 
@@ -76,6 +76,9 @@ public class ContaService {
 
     @Transactional
     private void atualizaLimite(Conta conta){
+        if(conta.getLimiteCartao() == null){
+            conta.setLimiteCartao(BigDecimal.ZERO);
+        }
         if(conta.getSaldo().compareTo(DEPOSITO_MINIMO) <0){
             return;//Sai do método
         }

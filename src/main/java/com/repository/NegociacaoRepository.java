@@ -28,4 +28,7 @@ public interface NegociacaoRepository extends JpaRepository <Negociacao, Long> {
     WHERE n.conta = :conta AND n.acao = :acao
     """)
     Long quantidadeDaAcao(@Param("conta") Conta conta, @Param("acao") String acao);
+
+    List<Negociacao> findByContaOrderByDataHoraDesc(Conta conta);
+    void deleteByConta(Conta conta);
 }

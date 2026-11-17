@@ -24,20 +24,26 @@ DB_PASSWORD=sua_senha
 BRAPI_TOKEN=seu_token_da_brapi
 ```
 
-> O `.env.example` ainda não lista o `BRAPI_TOKEN`. Sem ele, a aplicação não sobe (`Could not resolve placeholder 'brapi.token'`).
+Há um modelo pronto em `.env.example`. Sem o `BRAPI_TOKEN`, a aplicação não sobe.
 
-### Opção A — local
+### Opção A — Docker (recomendado para QA)
+Sobe a API e um PostgreSQL próprio, com banco vazio. Só precisa do Docker e do `.env`.
+```bash
+docker compose up --build -d     # sobe em segundo plano
+docker compose logs -f app       # acompanha o log da API
+docker compose down              # para tudo (os dados ficam no volume)
+docker compose down -v           # para tudo e apaga o banco
+```
+- API: **http://localhost:8080**
+- PostgreSQL do compose: **localhost:5433** (usuário e senha do `.env`, banco `BANCO_MISTER`). A porta é 5433 para não conflitar com um Postgres instalado na máquina.
+
+### Opção B — local
+Precisa de Java 21 e de um PostgreSQL rodando em `localhost:5432` com o banco `BANCO_MISTER`.
 ```bash
 ./mvnw spring-boot:run
 ```
 
-### Opção B — Docker
-```bash
-docker compose up --build
-```
-> O `docker-compose.yml` ainda não repassa o `BRAPI_TOKEN` para o serviço `app`. Acrescente `BRAPI_TOKEN: ${BRAPI_TOKEN}` no `environment` dele antes de usar.
-
-A API fica em **http://localhost:8080**. As tabelas são criadas automaticamente (`ddl-auto=update`).
+Nas duas opções, as tabelas são criadas automaticamente (`ddl-auto=update`). A porta 8080 precisa estar livre.
 
 ### Front-end (opcional)
 ```bash
@@ -56,9 +62,20 @@ Abre em http://localhost:5173. O Vite encaminha `/api/*` para o backend.
 3. Envie esse valor inteiro no header `Authorization` de todas as outras requisições.
 
 - O token vale **1 hora**.
-- **Atenção no Postman:** use a aba *Headers* com o valor completo (`Bearer eyJ...`) **ou** a aba *Authorization → Bearer Token* com só o `eyJ...`. Misturar os dois gera `Bearer Bearer ...` e a API responde 500.
+- Trocar a senha (PATCH `/usuario`) invalida todos os tokens emitidos antes; é preciso fazer login de novo.
+- Excluir a conta invalida o token na hora.
+- **Atenção no Postman:** use a aba *Headers* com o valor completo (`Bearer eyJ...`) **ou** a aba *Authorization → Bearer Token* com só o `eyJ...`. Misturar os dois gera `Bearer Bearer ...` e a API responde 401 "Token inválido ou expirado".
 
-Rotas públicas: `POST /usuario` e `POST /usuario/login`. Todas as outras exigem token (sem ele: **401**).
+Rotas públicas: `POST /usuario` e `POST /usuario/login`. Todas as outras exigem token.
+
+| Situação do token | Resposta |
+|---|---|
+| Ausente | 401 |
+| Malformado, adulterado ou expirado | 401 "Token inválido ou expirado" |
+| Emitido antes da última troca de senha | 401 "Sessão expirada, faça login novamente" |
+| De um usuário já excluído | 401 "Usuário do token não existe mais" |
+
+**Cada usuário só acessa os próprios dados.** Tentar consultar ou excluir outro usuário dá **403**. Tentar alterar telefone ou endereço de outra pessoa dá **404** (como se não existisse).
 
 ### Formato dos erros
 Erros tratados voltam como:
@@ -76,14 +93,19 @@ Erros tratados voltam como:
 |---|---|---|---|
 | POST | `/usuario` | body JSON | Cadastra usuário e cria a conta (saldo 0, limite 0). Público. |
 | POST | `/usuario/login` | body `{email, senha}` | Retorna `Bearer <jwt>`. Público. |
-| GET | `/usuario/{id}` | id na URL | Busca usuário por id |
-| GET | `/usuario` | — | Lista todos os usuários |
-| PATCH | `/usuario` | body JSON parcial | Atualiza o **próprio** usuário (identificado pelo token) |
-| POST | `/usuario/telefone` | body JSON | Adiciona telefone ao usuário do token |
-| PATCH | `/usuario/telefone?id={idTelefone}` | body JSON parcial | Atualiza um telefone |
-| POST | `/usuario/endereco` | body JSON | Adiciona endereço ao usuário do token |
-| PATCH | `/usuario/endereco?id={idEndereco}` | body JSON parcial | Atualiza um endereço |
-| DELETE | `/usuario/{email}` | e-mail na URL | Remove usuário |
+| GET | `/usuario/{id}` | id na URL | Dados do próprio usuário (id de outro → 403) |
+| PATCH | `/usuario` | body JSON parcial | Atualiza o próprio usuário (identificado pelo token) |
+| POST | `/usuario/telefone` | body JSON | Adiciona telefone ao próprio usuário |
+| PATCH | `/usuario/telefone?id={idTelefone}` | body JSON parcial | Atualiza um telefone do próprio usuário |
+| POST | `/usuario/endereco` | body JSON | Adiciona endereço ao próprio usuário |
+| PATCH | `/usuario/endereco?id={idEndereco}` | body JSON parcial | Atualiza um endereço do próprio usuário |
+| DELETE | `/usuario/{email}` | e-mail na URL | Exclui a própria conta (e-mail de outro → 403) |
+
+> Não existe rota para listar todos os usuários.
+>
+> No JSON do usuário, o identificador vem como `"Id"` (com I maiúsculo). Em telefone, endereço, extrato e negociações é `"id"`.
+
+**Dica:** um PATCH `/usuario` com body `{}` não altera nada e devolve os dados do usuário logado, incluindo o `Id` e os ids de telefones e endereços.
 
 **Cadastro — exemplo de body**
 ```json
@@ -112,6 +134,11 @@ Erros tratados voltam como:
 - Tentar mudar `cpf` ou `email` → 400 ("CPF não pode ser alterado" / "E-mail não pode ser alterado").
 - Nova senha é criptografada; a senha antiga deixa de funcionar no login.
 - Telefone e endereço **não** são alterados por aqui — use as rotas próprias.
+- Depois de trocar a senha, os tokens antigos deixam de valer (401).
+
+**DELETE `/usuario/{email}`**
+- Só aceita o e-mail do próprio usuário → senão 403.
+- Apaga tudo: usuário, telefones, endereços, conta, extrato e negociações. Responde **204**.
 
 **Telefone e endereço — exemplos de body** (um objeto, sem colchetes)
 ```json
@@ -123,7 +150,8 @@ Erros tratados voltam como:
 ```
 - No PATCH, o `?id=` é o id do **telefone/endereço**, não do usuário (veja os ids no `GET /usuario/{id}`).
 - PATCH só altera os campos enviados e mantém o mesmo id.
-- Limites de tamanho: `telefone.numero` 10, `telefone.ddd` 3, `endereco.complemento` 10, `endereco.estado` 2, `endereco.cep` 9 (use `58899-240`, não `58.899-240`).
+- Limites de tamanho: `telefone.numero` 10, `telefone.ddd` 3, `endereco.complemento` 10, `endereco.estado` 2, `endereco.cep` 9 (use `58899-240`, não `58.899-240`). Passar do limite → 400 "Algum campo excede o tamanho máximo permitido".
+- O mesmo endereço pode ser cadastrado mais de uma vez (cada cadastro gera um id novo).
 
 ### 3.2 Conta — `/conta`
 
@@ -132,13 +160,14 @@ Erros tratados voltam como:
 | POST | `/conta/deposito?valor=100.50` | query `valor` | Deposita e atualiza o limite do cartão |
 | POST | `/conta/saque?valor=50` | query `valor` | Saca |
 | GET | `/conta/saldo` | — | Saldo atual |
-| GET | `/conta/extrato` | — | Depósitos e saques, do mais recente ao mais antigo |
+| GET | `/conta/extrato` | — | Depósitos, saques, compras e vendas de ações, do mais recente ao mais antigo |
 | GET | `/conta/limite` | — | Limite do cartão |
 
 **Regras**
 - `valor` deve ser maior que zero → senão 400 "Valor deve ser maior que zero".
 - Saque maior que o saldo → **422** "Saldo insuficiente".
-- Todo depósito e saque gera um registro no extrato com o saldo após a operação.
+- Todo depósito, saque, compra e venda gera um registro no extrato (`tipo`: `DEPOSITO`, `SAQUE`, `COMPRA` ou `VENDA`) com o saldo após a operação.
+- Duas operações ao mesmo tempo na mesma conta: uma passa e a outra recebe **409** "A conta foi alterada por outra operação, tente novamente". O saldo nunca fica errado.
 
 **Limite do cartão**
 - Calculado a cada **depósito**: `limite = 50% do saldo`, com teto de **R$ 10.000**.
@@ -167,6 +196,7 @@ Exemplo: deposita 1.000 → limite 500; deposita mais 1.000 → limite 1.000; sa
 | POST | `/acoes/comprar?acao=PETR4&quantidade=10` | query | Compra ações com o saldo da conta |
 | POST | `/acoes/vender?acao=PETR4&quantidade=5` | query | Vende ações e credita o saldo |
 | GET | `/acoes/carteira` | — | Ações que o usuário possui, valor atual e patrimônio |
+| GET | `/acoes/historico` | — | Todas as compras e vendas, da mais recente à mais antiga |
 
 **Cotação** — exemplo de resposta
 ```json
@@ -174,7 +204,7 @@ Exemplo: deposita 1.000 → limite 500; deposita mais 1.000 → limite 1.000; sa
 ```
 - Código no formato da B3: 4 letras + 1 ou 2 números (`PETR4`, `TAEE11`). Aceita minúsculas.
 - Formato inválido (`abc`, `PETR`) → 400 "Tipo inválido ...".
-- Código bem formado mas inexistente (`XXXX9`) → 400.
+- Código bem formado mas inexistente (`XXXX9`) → 404 "Ação não encontrada".
 
 **Compra** — exemplo de resposta
 ```json
@@ -195,6 +225,10 @@ Exemplo: deposita 1.000 → limite 500; deposita mais 1.000 → limite 1.000; sa
 - O código gravado é o que a brapi devolve (ex.: `ELET3` é gravado como `AXIA3`).
 
 **Venda** — mesma resposta, com `"tipo": "VENDA"`; o saldo é creditado em `precoFinal`.
+- Só é possível vender ações que estão na carteira. Vender mais do que possui (ou uma ação que nunca comprou) → **422** "Quantidade insuficiente: você possui N ...".
+- Mesmas validações de quantidade da compra.
+
+Compra e venda também aparecem no extrato da conta (`/conta/extrato`) e no histórico (`/acoes/historico`).
 
 **Carteira** — exemplo de resposta
 ```json
@@ -239,7 +273,8 @@ Fora do horário da B3, a brapi devolve o preço de fechamento.
 6. `GET /acoes/carteira` → PETR4 com quantidade 10
 7. `POST /acoes/vender?acao=PETR4&quantidade=10` → 200, saldo sobe
 8. `GET /acoes/carteira` → PETR4 não aparece mais
-9. `GET /conta/extrato` → mostra o depósito
+9. `GET /conta/extrato` → mostra o depósito, a compra e a venda
+10. `GET /acoes/historico` → mostra a compra e a venda com os preços
 
 ### Casos de erro
 
@@ -254,9 +289,16 @@ Fora do horário da B3, a brapi devolve o preço de fechamento.
 | Compra maior que o saldo (`PRIO3`, quantidade 1000) | 422 |
 | Compra com quantidade 0, negativa ou `1.5` | 400 |
 | Compra sem o parâmetro `quantidade` | 400 |
+| Venda de ação que não possui (conta nova vendendo `PRIO3`) | 422 |
+| Venda de quantidade maior que a da carteira | 422 |
 | Cotação de `abc` | 400 |
+| Cotação de `XXXX9` | 404 |
 | Conversão de `XYZ` | 400 |
-| `GET /usuario/99999` | 404 |
-| PATCH de telefone/endereço com id inexistente | 404 |
+| `GET /usuario/{id}` com id de outro usuário | 403 |
+| `DELETE /usuario/{email}` com e-mail de outro usuário | 403 |
+| PATCH de telefone/endereço de outro usuário ou inexistente | 404 |
 | PATCH `/usuario` tentando mudar CPF ou e-mail | 400 |
-| Endereço com CEP `58.899-240` (10 caracteres) | 409 |
+| Endereço com CEP `58.899-240` (10 caracteres) | 400 |
+| Header `Authorization: Bearer Bearer ...` | 401 |
+| Token antigo depois de trocar a senha | 401 |
+| Vários saques simultâneos na mesma conta | alguns 200, o resto 409 (nunca 500) |

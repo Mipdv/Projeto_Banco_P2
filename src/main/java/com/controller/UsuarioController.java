@@ -40,13 +40,14 @@ public class UsuarioController {
     }
 
     @GetMapping("/{id}")
-    ResponseEntity<Usuario> buscarUsuario(@PathVariable Long id){
-        return ResponseEntity.ok(bancoService.localizaPorId(id));
+    ResponseEntity<Usuario> buscarUsuario(@PathVariable Long id,
+                                          @RequestHeader ("Authorization") String token){
+        return ResponseEntity.ok(bancoService.localizaPorId(token, id));
     }
-    @GetMapping
-    ResponseEntity<List<Usuario>> listaDeUsuarios(){
-        return ResponseEntity.ok(bancoService.listarTodos());
-    }
+//    @GetMapping
+//    ResponseEntity<List<Usuario>> listaDeUsuarios(){
+//        return ResponseEntity.ok(bancoService.listarTodos());
+//    }
     @PatchMapping
     ResponseEntity<Usuario> atualizaParcialmenteUsuario(@RequestBody Usuario usuario,
                                                         @RequestHeader ("Authorization") String token){
@@ -61,8 +62,9 @@ public class UsuarioController {
 
     @PatchMapping("/telefone")
     ResponseEntity<Telefone> atualizaTelefone(@RequestBody Telefone telefone,
-                                              @RequestParam("id") Long id){
-        return ResponseEntity.ok(bancoService.atualizaTelefone(id, telefone));
+                                              @RequestParam("id") Long id,
+                                              @RequestHeader ("Authorization") String token){
+        return ResponseEntity.ok(bancoService.atualizaTelefone(token, id, telefone));
     }
 
     @PostMapping("/endereco")
@@ -73,14 +75,16 @@ public class UsuarioController {
 
     @PatchMapping("/endereco")
     public ResponseEntity<Endereco> atualizaEndereco(@RequestBody Endereco endereco,
-                                                     @RequestParam("id") Long id){
-        return ResponseEntity.ok(bancoService.atualizaEndereco(id, endereco));
+                                                     @RequestParam("id") Long id,
+                                                     @RequestHeader ("Authorization") String token){
+        return ResponseEntity.ok(bancoService.atualizaEndereco(token, id, endereco));
     }
 
 
     @DeleteMapping("/{email}")
-    ResponseEntity<Void> deletaPorEmail(@PathVariable String email){
-        bancoService.deletaPorEmail(email);
+    ResponseEntity<Void> deletaPorEmail(@PathVariable String email,
+                                        @RequestHeader ("Authorization") String token){
+        bancoService.deletaPorEmail(token, email);
         return ResponseEntity.noContent().build();
     }
 }

@@ -2,5 +2,7 @@ package com.business;
 
 public enum TipoTransacao {
     DEPOSITO,
-    SAQUE
+    SAQUE,
+    COMPRA,
+    VENDA
 }

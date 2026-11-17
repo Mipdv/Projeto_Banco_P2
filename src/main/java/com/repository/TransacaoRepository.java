@@ -8,4 +8,5 @@ import java.util.List;
 
 public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
     List<Transacao> findByContaOrderByDataHoraDesc(Conta conta);
+    void deleteByConta(Conta conta);
 }

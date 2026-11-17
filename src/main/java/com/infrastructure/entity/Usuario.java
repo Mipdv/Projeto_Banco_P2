@@ -1,5 +1,6 @@
 package com.infrastructure.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
@@ -32,6 +33,9 @@ public class Usuario {
     @Column(name = "senha")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) // recebe no cadastro, nunca devolve o hash
     private String senha;
+    @JsonIgnore
+    @Column(name = "senha_alterada_em")
+    private LocalDateTime senhaAlteradaEm;
     // Respostas do passo 2 do cadastro no front
     @Column(name = "objetivo")
     private String objetivo;

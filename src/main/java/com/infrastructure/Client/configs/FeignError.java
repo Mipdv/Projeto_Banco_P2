@@ -27,7 +27,9 @@ public class FeignError implements ErrorDecoder {
         return switch (response.status()) {
             case 400 -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Erro de requisição: " + mensagemErro);
 
-            case 404 -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Par de moedas inválido");
+            case 404 -> s.startsWith("AcaoClient")
+                    ? new ResponseStatusException(HttpStatus.NOT_FOUND, "Ação não encontrada")
+                    : new ResponseStatusException(HttpStatus.BAD_REQUEST, "Par de moedas inválido");
 
             case 401, 403 -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Acesso ao serviço de cotação negado: " + mensagemErro);

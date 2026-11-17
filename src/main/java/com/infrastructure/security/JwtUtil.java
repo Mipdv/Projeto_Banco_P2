@@ -41,6 +41,10 @@ public class JwtUtil {
         return extractClaims(token).getSubject();
     }
 
+    public Date extractIssuedAt(String token) {
+        return extractClaims(token).getIssuedAt();
+    }
+
     // Verifica se o token JWT está expirado
     public boolean isTokenExpired(String token) {
         // Compara a data de expiração do token com a data atual

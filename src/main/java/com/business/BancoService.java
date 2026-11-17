@@ -4,7 +4,9 @@ package com.business;
 import com.infrastructure.entity.Conta;
 import com.repository.ContaRepository;
 import com.repository.EnderecoRepository;
+import com.repository.NegociacaoRepository;
 import com.repository.TelefoneRepository;
+import com.repository.TransacaoRepository;
 import com.repository.UsuarioRepository;
 import com.exceptions.ConflictException;
 import com.exceptions.ResoucerNotFoundException;
@@ -23,6 +25,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,6 +38,8 @@ public class BancoService {
     private final EnderecoRepository enderecoRepository;
     private final TelefoneRepository telefoneRepository;
     private final ContaRepository contaRepository;
+    private final TransacaoRepository transacaoRepository;
+    private final NegociacaoRepository negociacaoRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
@@ -68,7 +73,7 @@ public class BancoService {
         }
         int idade = Period.between(dataDeNascimento.toLocalDate(), LocalDate.now()).getYears();
         if (idade < IDADE_MINIMA) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "É necessário ter pelo menos " + IDADE_MINIMA + " anos para criar uma conta");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "É necessário ter pelo menos " + IDADE_MINIMA + " anos");
         }
     }
 
@@ -119,13 +124,22 @@ public class BancoService {
         return usuarioRepository.findByEmail(email);
     }
 
-    public List<Usuario> listarTodos() {
-        return usuarioRepository.findAll();
+//    public List<Usuario> listarTodos() {
+//        return usuarioRepository.findAll();
+//    }
+
+    public Usuario localizaPorId(String token, Long id) {
+        Usuario logado = usuarioDoToken(token);
+        if (!logado.getId().equals(id)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você só pode consultar os seus próprios dados");
+        }
+        return logado;
     }
 
-    public Usuario localizaPorId(Long id) {
-        return usuarioRepository.findById(id)
-                .orElseThrow(() -> new ResoucerNotFoundException("Usuario nao encontrado"));
+    private Usuario usuarioDoToken(String token) {
+        String email = jwtUtil.extractUsername(token.substring(7));
+        return usuarioRepository.findByEmail(email).orElseThrow(() ->
+                new ResoucerNotFoundException("Usuario nao encontrado"));
     }
 
 
@@ -153,6 +167,7 @@ public class BancoService {
         if (usuario.getSenha() != null) {
             validaSenha(usuario.getSenha());
             usuarioentity.setSenha(passwordEncoder.encode(usuario.getSenha()));
+            usuarioentity.setSenhaAlteradaEm(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         }
         if (usuario.getObjetivo() != null) {
             usuarioentity.setObjetivo(usuario.getObjetivo());
@@ -177,9 +192,12 @@ public class BancoService {
         return salvo;
     }
 
-    public Telefone atualizaTelefone(Long id, Telefone telefone) {
-        Telefone entity = telefoneRepository.findById(id).orElseThrow(() ->
-                new ResoucerNotFoundException("Telefone não encontrado"));
+    @Transactional
+    public Telefone atualizaTelefone(String token, Long id, Telefone telefone) {
+        Telefone entity = usuarioDoToken(token).getTelefone().stream()
+                .filter(t -> t.getId().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new ResoucerNotFoundException("Telefone não encontrado " + id));
         if (telefone.getDdd() != null) {//Caso venha vazio no body - atualizacao parcial
             entity.setDdd(telefone.getDdd());
         }
@@ -200,9 +218,12 @@ public class BancoService {
         return salvo;
     }
 
-    public Endereco atualizaEndereco(Long id, Endereco endereco) {
-        Endereco entity = enderecoRepository.findById(id).orElseThrow(() ->
-                new ResoucerNotFoundException("Endereco não encontrado " + id));
+    @Transactional
+    public Endereco atualizaEndereco(String token, Long id, Endereco endereco) {
+        Endereco entity = usuarioDoToken(token).getEndereco().stream()
+                .filter(e -> e.getId().equals(id))
+                .findFirst()
+                .orElseThrow(() -> new ResoucerNotFoundException("Endereco não encontrado " + id));
         if (endereco.getRua() != null) {//Caso venha vazio no body - atualizacao parcial
             entity.setRua(endereco.getRua());
         }
@@ -224,14 +245,17 @@ public class BancoService {
         return enderecoRepository.save(entity);
     }
 
-    public void deletaPorEmail(String email) {
-        try {
-            if (!usuarioRepository.existsByEmail(email)) {//Nao for true
-                throw new RuntimeException("Usuario nao existente");//rollback
-            }
-        } catch (RuntimeException e) {
-            throw new RuntimeException("Usuario nao existente");//rollback
+    @Transactional
+    public void deletaPorEmail(String token, String email) {
+        Usuario logado = usuarioDoToken(token);
+        if (!logado.getEmail().equalsIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você só pode excluir a sua própria conta");
         }
-        usuarioRepository.deleteByEmail(email);//commit
+        contaRepository.findByUsuarioEmail(logado.getEmail()).ifPresent(conta -> {
+            transacaoRepository.deleteByConta(conta);
+            negociacaoRepository.deleteByConta(conta);
+            contaRepository.delete(conta);
+        });
+        usuarioRepository.delete(logado);
     }
 }

@@ -2,6 +2,7 @@ package com.exceptions;
 
 import feign.FeignException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
@@ -21,7 +22,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> dadoDuplicado(DataIntegrityViolationException e) {
+        String causa = String.valueOf(e.getMostSpecificCause().getMessage()).toLowerCase();
+        if (causa.contains("value too long")) {
+            return resposta(HttpStatus.BAD_REQUEST, "Algum campo excede o tamanho máximo permitido");
+        }
+        if (causa.contains("null value")) {
+            return resposta(HttpStatus.BAD_REQUEST, "Campo obrigatório não informado");
+        }
         return resposta(HttpStatus.CONFLICT, "Já existe um cadastro com estes dados");
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, String>> operacaoConcorrente(OptimisticLockingFailureException e) {
+        return resposta(HttpStatus.CONFLICT, "A conta foi alterada por outra operação, tente novamente");
     }
 
     @ExceptionHandler(ResoucerNotFoundException.class)

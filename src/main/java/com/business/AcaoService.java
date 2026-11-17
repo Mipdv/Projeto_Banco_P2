@@ -7,10 +7,12 @@ import com.infrastructure.entity.BrapiResponse;
 import com.infrastructure.entity.Conta;
 import com.infrastructure.entity.CotacaoAcaoResponse;
 import com.infrastructure.entity.Negociacao;
+import com.infrastructure.entity.Transacao;
 import com.infrastructure.security.JwtUtil;
 import com.repository.ContaRepository;
 import com.repository.NegociacaoRepository;
 import com.repository.PosicaoCarteira;
+import com.repository.TransacaoRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +35,7 @@ public class AcaoService {
     private final AcaoClient acaoClient;
     private final NegociacaoRepository negociacaoRepository;
     private final ContaRepository contaRepository;
+    private final TransacaoRepository transacaoRepository;
     @Value("${brapi.token}")
     private String brapiToken;
 
@@ -92,50 +95,72 @@ public class AcaoService {
 
     @Transactional
     public Negociacao comprar (String token, String acao, Integer quantidade){
+        validaQuantidade(quantidade);
         Conta conta = buscaContaDoToken(token);
         CotacaoAcaoResponse cotacao = buscar(acao);
-        BigDecimal custo = cotacao.getRegularMarketPrice()
-                .multiply(BigDecimal.valueOf(quantidade))
-                .setScale(2, RoundingMode.HALF_EVEN);
-        if (quantidade == null || quantidade <= 0){
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantidade deve ser maior que zero");
-        }
+        BigDecimal custo = calculaTotal(cotacao, quantidade);
         if(conta.getSaldo().compareTo(custo) <0){
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Saldo insuficiente");
         }
         conta.setSaldo(conta.getSaldo().subtract(custo));
         contaRepository.save(conta);
-        return negociacaoRepository.save(Negociacao.builder()
-                .conta(conta)
-                .acao(cotacao.getSymbol())
-                .tipo(AcaoEnum.COMPRA)
-                .quantidade(quantidade)
-                .precoUnitario(cotacao.getRegularMarketPrice())
-                .precoFinal(custo)
-                .dataHora(LocalDateTime.now())
-                .build());
-
+        registraTransacao(conta, TipoTransacao.COMPRA, custo);
+        return registraNegociacao(conta, cotacao, AcaoEnum.COMPRA, quantidade, custo);
     }
 
     @Transactional
     public Negociacao vender (String token, String acao, Integer quantidade){
+        validaQuantidade(quantidade);
         Conta conta = buscaContaDoToken(token);
         CotacaoAcaoResponse cotacao = buscar(acao);
-        BigDecimal custo = cotacao.getRegularMarketPrice()
-                .multiply(BigDecimal.valueOf(quantidade))
-                .setScale(2, RoundingMode.HALF_EVEN);
+        Long possui = negociacaoRepository.quantidadeDaAcao(conta, cotacao.getSymbol());
+        if (possui < quantidade) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "Quantidade insuficiente: você possui " + possui + " " + cotacao.getSymbol());
+        }
+        BigDecimal valorVenda = calculaTotal(cotacao, quantidade);
+        conta.setSaldo(conta.getSaldo().add(valorVenda));
+        contaRepository.save(conta);
+        registraTransacao(conta, TipoTransacao.VENDA, valorVenda);
+        return registraNegociacao(conta, cotacao, AcaoEnum.VENDA, quantidade, valorVenda);
+    }
+
+    public List<Negociacao> historico(String token){
+        Conta conta = buscaContaDoToken(token);
+        return negociacaoRepository.findByContaOrderByDataHoraDesc(conta);
+    }
+
+    private void validaQuantidade(Integer quantidade){
         if (quantidade == null || quantidade <= 0){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantidade deve ser maior que zero");
         }
-        conta.setSaldo(conta.getSaldo().add(custo));
-        contaRepository.save(conta);
+    }
+
+    private BigDecimal calculaTotal(CotacaoAcaoResponse cotacao, Integer quantidade){
+        return cotacao.getRegularMarketPrice()
+                .multiply(BigDecimal.valueOf(quantidade))
+                .setScale(2, RoundingMode.HALF_EVEN);
+    }
+
+    private Negociacao registraNegociacao(Conta conta, CotacaoAcaoResponse cotacao, AcaoEnum tipo,
+                                          Integer quantidade, BigDecimal total){
         return negociacaoRepository.save(Negociacao.builder()
                 .conta(conta)
                 .acao(cotacao.getSymbol())
-                .tipo(AcaoEnum.VENDA)
+                .tipo(tipo)
                 .quantidade(quantidade)
                 .precoUnitario(cotacao.getRegularMarketPrice())
-                .precoFinal(custo)
+                .precoFinal(total)
+                .dataHora(LocalDateTime.now())
+                .build());
+    }
+
+    private void registraTransacao(Conta conta, TipoTransacao tipo, BigDecimal valor){
+        transacaoRepository.save(Transacao.builder()
+                .conta(conta)
+                .tipo(tipo)
+                .valor(valor)
+                .saldoApos(conta.getSaldo())
                 .dataHora(LocalDateTime.now())
                 .build());
     }

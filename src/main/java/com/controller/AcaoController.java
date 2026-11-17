@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -20,6 +21,11 @@ public class AcaoController {
     @GetMapping("/carteira")
     public ResponseEntity<Map<String, Object>> carteira(@RequestHeader("Authorization") String token){
         return ResponseEntity.ok(acaoService.carteira(token));
+    }
+
+    @GetMapping("/historico")
+    public ResponseEntity<List<Negociacao>> historico(@RequestHeader("Authorization") String token){
+        return ResponseEntity.ok(acaoService.historico(token));
     }
 
     @GetMapping("/{acao}")
