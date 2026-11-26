@@ -1,5 +1,6 @@
 package com.infrastructure.entity;
 
+import com.business.Acesso;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -24,6 +25,11 @@ public class Usuario {
 
     @Column(name = "nome", nullable = false)
     private String nome;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "acesso", nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Builder.Default
+    private Acesso acesso = Acesso.USER;
     @Column(name = "cpf", nullable = false, unique = true)
     private String cpf;
     @Column(name= "data_de_nascimento", nullable = false)

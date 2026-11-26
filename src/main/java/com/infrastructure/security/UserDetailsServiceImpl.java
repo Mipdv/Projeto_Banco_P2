@@ -25,6 +25,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         return User
                 .withUsername(usuario.getEmail()) // Define o nome de usuário como o e-mail
                 .password(usuario.getSenha()) // Define a senha do usuário
+                .roles(usuario.getAcesso().name()) // Vira ROLE_ADMIN / ROLE_USER
                 .build();
     }
 }

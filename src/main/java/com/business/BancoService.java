@@ -124,16 +124,32 @@ public class BancoService {
         return usuarioRepository.findByEmail(email);
     }
 
-//    public List<Usuario> listarTodos() {
-//        return usuarioRepository.findAll();
-//    }
+    // Uso exclusivo do admin (protegido em /admin/** no SecurityConfig)
+    public List<Usuario> listarTodos() {
+        return usuarioRepository.findAll();
+    }
+
+    @Transactional
+    public Usuario alterarAcesso(Long id, Acesso acesso) {
+        Usuario usuario = usuarioRepository.findById(id).orElseThrow(() ->
+                new ResoucerNotFoundException("Usuario nao encontrado"));
+        if(acesso == Acesso.USER){
+            validaNaoEUltimoAdmin(usuario);
+        }
+        usuario.setAcesso(acesso);
+        return usuarioRepository.save(usuario);
+    }
 
     public Usuario localizaPorId(String token, Long id) {
         Usuario logado = usuarioDoToken(token);
-        if (!logado.getId().equals(id)) {
+        if (logado.getId().equals(id)) {
+            return logado;
+        }
+        if (logado.getAcesso() != Acesso.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você só pode consultar os seus próprios dados");
         }
-        return logado;
+        return usuarioRepository.findById(id).orElseThrow(() ->
+                new ResoucerNotFoundException("Usuario nao encontrado"));
     }
 
     private Usuario usuarioDoToken(String token) {
@@ -248,14 +264,33 @@ public class BancoService {
     @Transactional
     public void deletaPorEmail(String token, String email) {
         Usuario logado = usuarioDoToken(token);
+        Usuario alvo = logado;
         if (!logado.getEmail().equalsIgnoreCase(email)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você só pode excluir a sua própria conta");
+            if (logado.getAcesso() != Acesso.ADMIN) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você só pode excluir a sua própria conta");
+            }
+            alvo = usuarioRepository.findByEmail(email).orElseThrow(() ->
+                    new ResoucerNotFoundException("Usuario nao encontrado"));
         }
-        contaRepository.findByUsuarioEmail(logado.getEmail()).ifPresent(conta -> {
+        validaNaoEUltimoAdmin(alvo);
+        contaRepository.findByUsuarioEmail(alvo.getEmail()).ifPresent(conta -> {
             transacaoRepository.deleteByConta(conta);
             negociacaoRepository.deleteByConta(conta);
             contaRepository.delete(conta);
         });
-        usuarioRepository.delete(logado);
+        usuarioRepository.delete(alvo);
     }
+
+    public Usuario usuarioLogado(String token) {
+        String email = jwtUtil.extractUsername(token.substring(7));
+        return usuarioRepository.findByEmail(email).orElseThrow(() ->
+                new ResoucerNotFoundException("Usuario nao encontrado"));
+    }
+
+    private void validaNaoEUltimoAdmin(Usuario alvo) {
+        if (alvo.getAcesso() ==Acesso.ADMIN && usuarioRepository.countByAcesso(Acesso.ADMIN) <= 1){
+    throw new ConflictException("Não é possível remover o último adminstrador");
+        }
+    }
+
 }
