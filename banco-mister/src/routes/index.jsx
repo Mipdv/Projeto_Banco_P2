@@ -1,9 +1,15 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from '../components/Layout'
+import AppLayout from '../components/app/AppLayout'
 import PrivateRoute from './PrivateRoute'
 import Home from '../pages/Home/Home'
 import Login from '../pages/Login/Login'
 import Cadastro from '../pages/Cadastro/Cadastro'
+import Painel from '../pages/Conta/Painel'
+import Movimentar from '../pages/Conta/Movimentar'
+import Extrato from '../pages/Conta/Extrato'
+import Cambio from '../pages/Cambio/Cambio'
+import Acoes from '../pages/Acoes/Acoes'
 
 // Nova página: crie a pasta em src/pages e registre a rota aqui.
 export default function AppRoutes() {
@@ -13,14 +19,23 @@ export default function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/cadastro" element={<Cadastro />} />
 
+      {/* Área do cliente: exige login e usa o AppLayout (menu da conta) */}
+      <Route element={<PrivateRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="/conta" element={<Painel />} />
+          <Route path="/conta/movimentar" element={<Movimentar />} />
+          <Route path="/conta/extrato" element={<Extrato />} />
+          <Route path="/cambio" element={<Cambio />} />
+          <Route path="/acoes" element={<Acoes />} />
+        </Route>
+      </Route>
+
       {/* Site institucional */}
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
-        {/* Páginas que exigem login ficam dentro de PrivateRoute */}
-        <Route element={<PrivateRoute />}>
-          {/* <Route path="/conta" element={<Conta />} /> */}
-        </Route>
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
