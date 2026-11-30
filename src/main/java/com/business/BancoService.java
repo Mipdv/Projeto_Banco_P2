@@ -56,6 +56,7 @@ public class BancoService {
         if (usuarioRepository.existsByCpf(usuario.getCpf())) {
             throw new ConflictException("CPF já cadastrado");
         }
+        usuario.setAcesso(Acesso.USER);
         usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
         Usuario salvo = usuarioRepository.save(usuario);
         Conta conta = Conta.builder()
