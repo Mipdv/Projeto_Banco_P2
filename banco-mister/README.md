@@ -17,3 +17,17 @@ npm run dev        # http://localhost:5173
 1. Crie `src/pages/NomeDaPagina/NomeDaPagina.jsx`.
 2. Registre a rota em `src/routes/index.jsx` (dentro de `PrivateRoute` se exigir login).
 3. Se precisar de dados, crie `src/api/recursoApi.js`.
+
+## Telas e endpoints usados
+
+| Rota | Tela | Endpoint do back-end |
+|---|---|---|
+| `/login` | Login | `POST /usuario/login` |
+| `/cadastro` | Cadastro (3 passos) | `POST /usuario` |
+| `/conta` | Painel (saldo + últimas movimentações) | `GET /conta/saldo`, `GET /conta/extrato` |
+| `/conta/movimentar` | Depósito e saque | `POST /conta/deposito?valor=`, `POST /conta/saque?valor=` |
+| `/conta/extrato` | Extrato com filtro | `GET /conta/extrato` |
+| `/cambio` | Conversão de moedas | `POST /conversao` |
+| `/acoes` | Cotação de ações | `GET /acoes/{ticker}` |
+
+As rotas da área do cliente ficam dentro de `PrivateRoute`. O token JWT expira em 1 hora (definido no back-end); o front encerra a sessão sozinho quando isso acontece.

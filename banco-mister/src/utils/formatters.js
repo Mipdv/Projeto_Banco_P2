@@ -30,3 +30,21 @@ export function cpfValido(valor) {
 
 export const emailValido = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)
 export const celularValido = (v) => [10, 11].includes(somenteDigitos(v).length)
+
+// ===== Valores e datas =====
+export const formatMoeda = (valor, moeda = 'BRL') =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda }).format(Number(valor) || 0)
+
+export const formatDataHora = (iso) =>
+  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+// Extrai a mensagem do back-end ({ "message": "..." }) ou devolve um texto padrão.
+export function mensagemErro(err, padrao = 'Não foi possível concluir agora. Tente novamente em instantes.') {
+  const status = err?.response?.status
+  const msg = err?.response?.data?.message
+  if (typeof msg === 'string' && msg && status < 500) return msg
+  if (status === 503 && typeof msg === 'string') return msg
+  if (!err?.response && err?.message === 'Network Error') return 'Não foi possível conectar ao servidor.'
+  if (!err?.response && err?.message) return err.message
+  return padrao
+}

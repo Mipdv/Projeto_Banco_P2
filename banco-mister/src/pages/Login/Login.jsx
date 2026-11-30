@@ -29,7 +29,7 @@ export default function Login() {
     setEnviando(true)
     try {
       await entrar({ email: form.email.trim(), senha: form.senha })
-      navigate('/') // TODO: trocar pela área logada (ex.: /conta) quando existir
+      navigate('/conta')
     } catch (err) {
       setErroGeral(err.response?.status === 401 ? 'E-mail ou senha incorretos.' : 'Não foi possível entrar agora. Tente novamente em instantes.')
     } finally {
