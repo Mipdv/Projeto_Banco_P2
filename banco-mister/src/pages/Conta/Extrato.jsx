@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHead from '../../components/app/PageHead'
-import TransacaoLinha from '../../components/app/TransacaoLinha'
+import TransacaoLinha, { TIPOS } from '../../components/app/TransacaoLinha'
 import { contaApi } from '../../api/contaApi'
 import { useRequest } from '../../hooks/useRequest'
 import { formatMoeda } from '../../utils/formatters'
@@ -10,6 +10,8 @@ const FILTROS = [
   { id: 'TODOS', label: 'Todas' },
   { id: 'DEPOSITO', label: 'Depósitos' },
   { id: 'SAQUE', label: 'Saques' },
+  { id: 'COMPRA', label: 'Compras' },
+  { id: 'VENDA', label: 'Vendas' },
 ]
 
 export default function Extrato() {
@@ -17,20 +19,20 @@ export default function Extrato() {
   const [filtro, setFiltro] = useState('TODOS')
 
   const lista = useMemo(() => (data || []).filter((t) => filtro === 'TODOS' || t.tipo === filtro), [data, filtro])
-  const total = (tipo) => (data || []).filter((t) => t.tipo === tipo).reduce((s, t) => s + Number(t.valor), 0)
+  const total = (entrada) => (data || []).filter((t) => (TIPOS[t.tipo]?.entrada ?? false) === entrada).reduce((s, t) => s + Number(t.valor), 0)
 
   return (
     <>
-      <PageHead eyebrow="Extrato" title="Suas movimentações">Histórico completo da conta, da mais recente para a mais antiga.</PageHead>
+      <PageHead eyebrow="Extrato" title="Suas movimentações">Depósitos, saques e operações com ações, da mais recente para a mais antiga.</PageHead>
 
       {data && data.length > 0 && (
         <div className="stats">
-          <div className="stat"><p className="eyebrow">Total de entradas</p><p>{formatMoeda(total('DEPOSITO'))}</p></div>
-          <div className="stat"><p className="eyebrow">Total de saídas</p><p>{formatMoeda(total('SAQUE'))}</p></div>
+          <div className="stat"><p className="eyebrow">Total de entradas</p><p>{formatMoeda(total(true))}</p></div>
+          <div className="stat"><p className="eyebrow">Total de saídas</p><p>{formatMoeda(total(false))}</p></div>
         </div>
       )}
 
-      <div className="tabs" role="group" aria-label="Filtrar por tipo">
+      <div className="tabs tabs--wrap" role="group" aria-label="Filtrar por tipo">
         {FILTROS.map((f) => (
           <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.label}</button>
         ))}

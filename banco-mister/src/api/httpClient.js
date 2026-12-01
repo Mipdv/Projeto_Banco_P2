@@ -9,6 +9,15 @@ export const tokenStorage = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+// O back-end rejeita com 401 qualquer requisição que leve um token inválido, até nas rotas públicas.
+// Por isso login e cadastro nunca enviam o token guardado (que pode estar vencido).
+const ROTAS_PUBLICAS = [
+  { method: 'post', url: '/usuario/login' },
+  { method: 'post', url: '/usuario' },
+]
+const ehPublica = (config) =>
+  ROTAS_PUBLICAS.some((r) => r.method === (config.method || '').toLowerCase() && r.url === (config.url || '').split('?')[0].replace(/\/$/, ''))
+
 function irParaLogin() {
   tokenStorage.clear()
   if (window.location.pathname !== '/login') window.location.assign('/login')
@@ -23,7 +32,7 @@ const http = axios.create({
 // Anexa o JWT em toda requisição. Token vencido (o back-end emite com 1 hora) leva ao login.
 http.interceptors.request.use((config) => {
   const token = tokenStorage.get()
-  if (token) {
+  if (token && !ehPublica(config)) {
     if (tokenExpirado(token)) {
       irParaLogin()
       return Promise.reject(new Error('Sua sessão expirou. Entre novamente.'))
@@ -37,7 +46,7 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401 && tokenStorage.get()) irParaLogin()
+    if (error.response?.status === 401 && tokenStorage.get() && !ehPublica(error.config || {})) irParaLogin()
     return Promise.reject(error)
   },
 )
