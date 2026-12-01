@@ -10,11 +10,12 @@ import { formatMoeda } from '../../utils/formatters'
 const ATALHOS = [
   { to: '/conta/extrato', titulo: 'Extrato', texto: 'Todas as suas movimentações, da mais recente à mais antiga.' },
   { to: '/cambio', titulo: 'Câmbio', texto: 'Simule a conversão entre moedas com a cotação do momento.' },
-  { to: '/acoes', titulo: 'Ações', texto: 'Consulte a cotação de ativos da bolsa brasileira.' },
+  { to: '/acoes', titulo: 'Ações', texto: 'Consulte cotações, compre e venda ações e acompanhe sua carteira.' },
 ]
 
 export default function Painel() {
   const saldo = useRequest(contaApi.saldo)
+  const limite = useRequest(contaApi.limite)
   const extrato = useRequest(contaApi.extrato)
   const [oculto, setOculto] = useState(false)
 
@@ -35,6 +36,9 @@ export default function Painel() {
           <p className="balance__value" aria-live="polite">
             {saldo.loading ? '…' : saldo.error ? '—' : oculto ? 'R$ ••••••' : formatMoeda(saldo.data)}
           </p>
+          {!saldo.error && !limite.error && !limite.loading && (
+            <p className="balance__limit">Limite do cartão: {oculto ? 'R$ ••••••' : formatMoeda(limite.data)}</p>
+          )}
           {saldo.error && <p className="state state--error">{saldo.error} <button type="button" onClick={saldo.reload}>Tentar de novo</button></p>}
         </div>
         <div className="balance__actions">
