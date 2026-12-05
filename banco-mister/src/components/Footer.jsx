@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import Logo from './Logo'
 
 export default function Footer() {
@@ -10,10 +11,10 @@ export default function Footer() {
             <p>Private banking com mais proximidade, clareza e tempo para o que realmente importa.</p>
           </div>
           <nav className="footer__nav" aria-label="Rodapé">
-            <a href="#banco">O banco</a>
-            <a href="#patrimonio">Patrimônio</a>
-            <a href="#conteudo">Caderno</a>
-            <a href="#contato">Contato</a>
+            <Link to="/#banco">O banco</Link>
+            <Link to="/#patrimonio">Patrimônio</Link>
+            <Link to="/caderno">Caderno</Link>
+            <Link to="/#contato">Contato</Link>
           </nav>
         </div>
         <div className="footer__bottom">

@@ -10,10 +10,16 @@ import Movimentar from '../pages/Conta/Movimentar'
 import Extrato from '../pages/Conta/Extrato'
 import Cambio from '../pages/Cambio/Cambio'
 import Acoes from '../pages/Acoes/Acoes'
+import Servico from '../pages/Patrimonio/Servico'
+import CadernoLista from '../pages/Caderno/Caderno'
+import Artigo from '../pages/Caderno/Artigo'
+import ScrollManager from '../components/ScrollManager'
 
 // Nova página: crie a pasta em src/pages e registre a rota aqui.
 export default function AppRoutes() {
   return (
+    <>
+    <ScrollManager />
     <Routes>
       {/* Telas de acesso: layout próprio, sem header/footer do site */}
       <Route path="/login" element={<Login />} />
@@ -33,9 +39,13 @@ export default function AppRoutes() {
       {/* Site institucional */}
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/patrimonio/:slug" element={<Servico />} />
+        <Route path="/caderno" element={<CadernoLista />} />
+        <Route path="/caderno/:slug" element={<Artigo />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }
