@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import { useAuth } from '../contexts/AuthContext'
 
+// Links com "/#..." funcionam de qualquer página (levam à home e rolam até a seção).
 const links = [
-  { label: 'O banco', href: '#banco' },
-  { label: 'Patrimônio', href: '#patrimonio' },
-  { label: 'Experiência', href: '#experiencia' },
-  { label: 'Conteúdo', href: '#conteudo' },
+  { label: 'O banco', to: '/#banco' },
+  { label: 'Patrimônio', to: '/#patrimonio' },
+  { label: 'Experiência', to: '/#experiencia' },
+  { label: 'Conteúdo', to: '/caderno' },
 ]
 
 export default function Header() {
@@ -14,13 +15,13 @@ export default function Header() {
   return (
     <>
       <div className="topbar">
-        Atendimento pessoal para o que importa. <a href="#contato">Fale com um especialista</a>
+        Atendimento pessoal para o que importa. <Link to="/#contato">Fale com um especialista</Link>
       </div>
       <header className="header">
         <div className="container header__inner">
           <Link to="/" aria-label="Mister, página inicial"><Logo /></Link>
           <nav className="header__nav" aria-label="Principal">
-            {links.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+            {links.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
           </nav>
           <div className="header__actions">
             {autenticado ? (

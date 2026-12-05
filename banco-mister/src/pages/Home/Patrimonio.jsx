@@ -1,4 +1,5 @@
-const servicos = ['Planejamento patrimonial', 'Carteiras sob medida', 'Sucessão e legado']
+import { Link } from 'react-router-dom'
+import { SERVICOS } from '../../data/conteudo'
 
 export default function Patrimonio() {
   return (
@@ -17,8 +18,8 @@ export default function Patrimonio() {
             Acesso às melhores oportunidades do Brasil e do mundo, organizado em uma estratégia que faz sentido para o seu momento — não para a manchete do dia.
           </p>
           <ul className="list">
-            {servicos.map((s) => (
-              <li key={s}><a href="#contato">{s}<span aria-hidden="true">›</span></a></li>
+            {SERVICOS.map((s) => (
+              <li key={s.slug}><Link to={`/patrimonio/${s.slug}`}>{s.titulo}<span aria-hidden="true">›</span></Link></li>
             ))}
           </ul>
         </div>
