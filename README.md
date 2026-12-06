@@ -518,7 +518,15 @@ Para testar rotas protegidas:
 1. Execute `POST /usuario/login` e copie o token **sem** o prefixo `Bearer `.
 2. Clique em **Authorize**, cole o token e confirme. Daí em diante, o Swagger envia o header `Authorization` sozinho.
 
-As rotas públicas (`POST /usuario` e `POST /usuario/login`) aparecem sem cadeado. O corpo do login mostra o modelo inteiro de `Usuario`, mas só `email` e `senha` são usados.
+As rotas públicas (`POST /usuario`, `POST /usuario/login`, `POST /usuario/senha/redefinir` e `POST /contatos`) aparecem sem cadeado.
+
+Todas as operações têm, no Swagger:
+- **Respostas por código** (200, 201, 204, 400, 401, 403, 404, 409, 413, 422, 429, 503), com o motivo de cada uma. As respostas de erro mostram o formato `{ "message": "..." }`.
+- **Exemplos de corpo** prontos para o *Try it out* (cadastro, login, e-mail, telefone, endereço, conversão, contato e outros), então não é preciso preencher o modelo inteiro de `Usuario` à mão: no login, por exemplo, só `email` e `senha` valem.
+- **Descrição e exemplo de cada parâmetro** (valor, código da ação, quantidade, ids) e de cada campo dos modelos.
+- O `401` aparece sozinho em toda rota protegida e o `403` em toda rota de `/admin`.
+
+> Os exemplos ficam em `infrastructure/config/ExemplosApi.java` e as regras globais em `OpenApiConfig`. Um endpoint novo ganha o `401` automaticamente; as respostas específicas dele vão em `@ApiResponses` no controller.
 
 > **Em produção**, desligue a documentação com `springdoc.swagger-ui.enabled=false` e `springdoc.api-docs.enabled=false` no `application.properties`, porque as rotas dela são públicas.
 
