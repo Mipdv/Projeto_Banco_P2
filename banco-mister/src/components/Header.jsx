@@ -1,8 +1,7 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from './Logo'
-import EspecialistaModal from './EspecialistaModal'
 import { useAuth } from '../contexts/AuthContext'
+import { useEspecialista } from '../contexts/EspecialistaContext'
 
 // Links com "/#..." funcionam de qualquer página (levam à home e rolam até a seção).
 const links = [
@@ -14,13 +13,12 @@ const links = [
 
 export default function Header() {
   const { autenticado } = useAuth()
-  const [contatoAberto, setContatoAberto] = useState(false)
+  const { abrirEspecialista } = useEspecialista()
   return (
     <>
       <div className="topbar">
-        Atendimento pessoal para o que importa. <button type="button" className="linklike" onClick={() => setContatoAberto(true)}>Fale com um especialista</button>
+        Atendimento pessoal para o que importa. <button type="button" className="linklike" onClick={abrirEspecialista}>Fale com um especialista</button>
       </div>
-      <EspecialistaModal aberto={contatoAberto} onFechar={() => setContatoAberto(false)} />
       <header className="header">
         <div className="container header__inner">
           <Link to="/" aria-label="Mister, página inicial"><Logo /></Link>

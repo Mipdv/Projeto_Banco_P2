@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import Logo from './Logo'
+import { useEspecialista } from '../contexts/EspecialistaContext'
 
 export default function Footer() {
+  const { abrirEspecialista } = useEspecialista()
   return (
     <footer className="footer">
       <div className="container">
@@ -14,7 +16,7 @@ export default function Footer() {
             <Link to="/#banco">O banco</Link>
             <Link to="/#patrimonio">Patrimônio</Link>
             <Link to="/caderno">Caderno</Link>
-            <Link to="/#contato">Contato</Link>
+            <button type="button" className="linklike" onClick={abrirEspecialista}>Contato</button>
           </nav>
         </div>
         <div className="footer__bottom">

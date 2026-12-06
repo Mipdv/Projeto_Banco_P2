@@ -18,4 +18,9 @@ export const usuarioApi = {
   },
   buscarFoto: () => http.get('/usuario/foto', { responseType: 'blob' }).then((r) => (r.status === 204 ? null : r.data)),
   removerFoto: () => http.delete('/usuario/foto'),
+  // Endereço: { rua, numero, complemento (até 10), cidade, estado (UF), cep }. O PATCH é parcial e usa o id do endereço.
+  cadastrarEndereco: (endereco) => http.post('/usuario/endereco', endereco).then((r) => r.data),
+  atualizarEndereco: (id, endereco) => http.patch('/usuario/endereco', endereco, { params: { id } }).then((r) => r.data),
+  // Exclui a própria conta (e conta bancária, extrato e carteira). 409 se for o último ADMIN.
+  excluirConta: (email) => http.delete(`/usuario/${encodeURIComponent(email)}`),
 }

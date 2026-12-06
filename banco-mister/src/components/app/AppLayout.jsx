@@ -17,6 +17,7 @@ const LINKS = [
 export default function AppLayout() {
   const { usuario, sair } = useAuth()
   const navigate = useNavigate()
+  const links = usuario?.acesso === 'ADMIN' ? [...LINKS, { to: '/admin', label: 'Administração' }] : LINKS
   // Mostra primeiro e último nome. Só cai no e-mail se o nome não puder ser carregado.
   const exibicao = usuario?.nomeCurto || (usuario?.carregandoPerfil ? '' : usuario?.email)
 
@@ -31,7 +32,7 @@ export default function AppLayout() {
         <div className="container app__bar">
           <Link to="/conta" aria-label="Mister, painel"><Logo /></Link>
           <nav className="app__nav" aria-label="Área do cliente">
-            {LINKS.map((l) => <NavLink key={l.to} to={l.to} end={l.end}>{l.label}</NavLink>)}
+            {links.map((l) => <NavLink key={l.to} to={l.to} end={l.end}>{l.label}</NavLink>)}
           </nav>
           <div className="app__user">
             <Link to="/perfil" className="app__user-link" aria-label="Meu perfil">

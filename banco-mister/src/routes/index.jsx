@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import AppLayout from '../components/app/AppLayout'
 import PrivateRoute from './PrivateRoute'
+import AdminRoute from './AdminRoute'
 import Home from '../pages/Home/Home'
 import Login from '../pages/Login/Login'
 import Cadastro from '../pages/Cadastro/Cadastro'
@@ -12,6 +13,7 @@ import Extrato from '../pages/Conta/Extrato'
 import Cambio from '../pages/Cambio/Cambio'
 import Acoes from '../pages/Acoes/Acoes'
 import Perfil from '../pages/Perfil/Perfil'
+import Admin from '../pages/Admin/Admin'
 import Servico from '../pages/Patrimonio/Servico'
 import CadernoLista from '../pages/Caderno/Caderno'
 import Artigo from '../pages/Caderno/Artigo'
@@ -37,6 +39,9 @@ export default function AppRoutes() {
           <Route path="/cambio" element={<Cambio />} />
           <Route path="/acoes" element={<Acoes />} />
           <Route path="/perfil" element={<Perfil />} />
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<Admin />} />
+          </Route>
         </Route>
       </Route>
 

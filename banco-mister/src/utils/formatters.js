@@ -70,3 +70,14 @@ export function formatData(iso = '') {
   const [ano, mes, dia] = String(iso).slice(0, 10).split('-')
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : ''
 }
+
+export function maskCep(v) {
+  const d = somenteDigitos(v).slice(0, 8)
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
+}
+
+// Mostra só parte do CPF em telas de listagem: "•••.456.789-••"
+export function cpfOculto(cpf = '') {
+  const d = somenteDigitos(cpf)
+  return d.length === 11 ? `•••.${d.slice(3, 6)}.${d.slice(6, 9)}-••` : '—'
+}
