@@ -1,26 +1,27 @@
 import { Link } from 'react-router-dom'
 import SubmitButton from '../../components/auth/SubmitButton'
-import { Mail } from '../../components/icons'
+import { Check } from '../../components/icons'
 
 export default function StepConfirmacao() {
   return (
     <>
       <p className="auth__eyebrow">Cadastro Mister · 03 de 03</p>
-      <h1>Recebemos o seu cadastro.</h1>
+      <h1>Sua conta foi criada com sucesso.</h1>
       <p className="auth__lead" style={{ marginBottom: 36 }}>
-        Seu cadastro foi enviado com sucesso. A partir de agora, nosso time se prepara para a primeira conversa com você.
+        Seja bem-vindo ao Mister. Seus dados foram registrados e a sua conta já está pronta para uso.
       </p>
       <div className="next-steps">
-        <p className="auth__eyebrow">O que acontece agora</p>
+        <p className="auth__eyebrow">Próximo passo</p>
         <div className="next-steps__item">
-          <span className="next-steps__icon"><Mail /></span>
+          <span className="next-steps__icon"><Check /></span>
           <div>
-            <h3>Confirmação por e-mail</h3>
-            <p>Enviamos uma confirmação para o e-mail informado no cadastro. Confira também a pasta de spam ou lixo eletrônico.</p>
+            <h3>Acesse a sua conta</h3>
+            <p>Entre com o e-mail e a senha que você cadastrou para ver o seu painel, movimentar o saldo e começar a investir.</p>
           </div>
         </div>
       </div>
-      <SubmitButton as={Link} to="/">Voltar ao início</SubmitButton>
+      <SubmitButton as={Link} to="/login">Acessar minha conta</SubmitButton>
+      <p className="auth__switch" style={{ marginTop: 24 }}><Link to="/">Voltar ao início</Link></p>
     </>
   )
 }

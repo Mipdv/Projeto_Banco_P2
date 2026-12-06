@@ -55,3 +55,18 @@ export function nomeCurto(nome = '') {
   if (partes.length <= 1) return partes[0] || ''
   return `${partes[0]} ${partes[partes.length - 1]}`
 }
+
+// "Karen Eduarda Silva Ferreira" -> "KF" (iniciais do primeiro e do último nome)
+export function iniciais(nome = '') {
+  const partes = String(nome).trim().split(/\s+/).filter(Boolean)
+  if (!partes.length) return ''
+  const primeira = partes[0][0]
+  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : ''
+  return (primeira + ultima).toUpperCase()
+}
+
+// "1990-03-15T00:00:00" -> "15/03/1990" (lê só a parte da data, sem converter fuso)
+export function formatData(iso = '') {
+  const [ano, mes, dia] = String(iso).slice(0, 10).split('-')
+  return ano && mes && dia ? `${dia}/${mes}/${ano}` : ''
+}

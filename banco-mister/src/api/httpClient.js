@@ -14,6 +14,8 @@ export const tokenStorage = {
 const ROTAS_PUBLICAS = [
   { method: 'post', url: '/usuario/login' },
   { method: 'post', url: '/usuario' },
+  { method: 'post', url: '/contatos' },
+  { method: 'post', url: '/usuario/senha/redefinir' },
 ]
 const ehPublica = (config) =>
   ROTAS_PUBLICAS.some((r) => r.method === (config.method || '').toLowerCase() && r.url === (config.url || '').split('?')[0].replace(/\/$/, ''))

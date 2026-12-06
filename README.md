@@ -1,12 +1,118 @@
-# Banco Mister — API
+# Banco Mister
 
-Backend de um banco digital de estudo: cadastro e login de clientes, conta com depósito, saque, extrato e limite de cartão, conversão de moedas e compra e venda de ações da B3 (no estilo do CS50 Finance).
+Banco digital de estudo, de ponta a ponta: **site institucional**, **área do cliente** (conta, câmbio, compra e venda de ações da B3, perfil) e **painel administrativo**, sobre uma API REST em Spring Boot com autenticação JWT. A parte de ações segue a ideia do CS50 Finance.
 
-- **Stack:** Java 21, Spring Boot 4.1.1, Spring Data JPA, Spring Security + JWT, OpenFeign, PostgreSQL 17
-- **Front-end:** React + Vite, na pasta `banco-mister/` (hoje só login e cadastro estão integrados)
-- **APIs externas:** [AwesomeAPI](https://docs.awesomeapi.com.br/) (câmbio) e [brapi](https://brapi.dev) (ações)
+- **Back-end:** Java 21, Spring Boot 4.1.1, Spring Data JPA, Spring Security + JWT, OpenFeign, PostgreSQL 17, springdoc (Swagger)
+- **Front-end:** React 18 + Vite 5, na pasta `banco-mister/`
+- **APIs externas:** [AwesomeAPI](https://docs.awesomeapi.com.br/) (câmbio) e [brapi](https://brapi.dev) (cotação de ações)
+- **Documentação interativa:** Swagger UI em `http://localhost:8080/swagger-ui/index.html`
+
+**Índice:** [Visão geral](#visão-geral) · [Arquitetura](#arquitetura) · [Destaques técnicos](#destaques-técnicos-e-de-segurança) · [Telas](#telas-do-front-end) · [Roteiro de demonstração](#roteiro-de-demonstração) · [Limitações](#limitações-conhecidas-e-próximos-passos) · [1. Como rodar](#1-como-rodar) · [2. Autenticação](#2-autenticação) · [3. Endpoints](#3-endpoints) · [4. Testes](#4-roteiro-de-testes-sugerido) · [5. Swagger](#5-documentação-interativa-swagger) · [6. Primeiro admin](#6-criando-o-primeiro-administrador)
 
 ---
+
+## Visão geral
+
+Três perfis usam o sistema, cada um com o seu alcance:
+
+| Perfil | O que faz |
+|---|---|
+| **Visitante** (sem login) | Navega pelo site institucional, lê os artigos do Caderno, abre uma conta e pede contato de um especialista pelo modal **"Fale com um especialista"** (e-mail e telefone). |
+| **Cliente** (`USER`) | Deposita e saca, consulta saldo, limite do cartão e extrato, converte moedas, compra e vende ações, acompanha carteira e histórico e mantém o **perfil** (foto, nome, e-mail, telefone e senha). |
+| **Administrador** (`ADMIN`) | Tudo o que o cliente faz, mais: lista todos os usuários, promove e rebaixa perfis, consulta e exclui qualquer conta e lê os pedidos de contato do site. |
+
+**Funcionalidades**
+- **Cadastro e login** com validação de idade mínima (18 anos), e-mail e CPF únicos e senha com hash BCrypt, e **recuperação de senha** ("Esqueci minha senha") com limite de tentativas.
+- **Conta:** depósito, saque, extrato com os quatro tipos de movimentação (`DEPOSITO`, `SAQUE`, `COMPRA`, `VENDA`) e limite de cartão calculado a cada depósito (50% do saldo, teto de R$ 10.000).
+- **Câmbio:** conversão entre moedas com a cotação do momento (AwesomeAPI).
+- **Ações da B3:** cotação, compra e venda com o saldo da conta, carteira com patrimônio total e histórico de negociações (brapi).
+- **Perfil:** foto (JPG, PNG ou WebP, até 5 MB), nome, troca de e-mail com confirmação por senha, telefone e senha.
+- **Administração:** perfis `USER` e `ADMIN`, com trava que impede remover o último administrador.
+- **Contato:** modal público que grava o pedido no banco, para um admin ler depois.
+
+## Arquitetura
+
+```
+Navegador  ──  React + Vite (:5173)
+                  │  chamadas em /api/*   (o Vite encaminha para a API em desenvolvimento)
+                  ▼
+API Spring Boot (:8080)
+   Filtro JWT ─▶ controller ─▶ business (regras) ─▶ repository (JPA) ─▶ PostgreSQL
+                                   │
+                                   └─ OpenFeign ─▶ AwesomeAPI (câmbio) e brapi (ações)
+```
+
+Organização do código em `src/main/java/com`:
+
+| Pasta | Responsabilidade |
+|---|---|
+| `controller` | Rotas REST e anotações do Swagger. Só repassam para o service. |
+| `business` | Regras de negócio: contas, ações, câmbio, contatos e usuários. |
+| `repository` | Acesso ao banco (Spring Data JPA). |
+| `infrastructure/entity` | Entidades JPA (`Usuario`, `Conta`, `Transacao`, `Negociacao`, `FotoUsuario`, `Contato`...). |
+| `infrastructure/security` | JWT, filtro de autenticação e regras de acesso por rota e por perfil. |
+| `infrastructure/Client` | Clientes Feign das APIs externas. |
+| `exceptions` | Tratamento central de erros, sempre no formato `{ "message": "..." }`. |
+
+## Destaques técnicos e de segurança
+
+- **Autenticação stateless com JWT** (validade de 1 hora). O filtro roda em toda requisição e recarrega o usuário do banco, então **promover, rebaixar ou excluir alguém vale na hora**, sem esperar o token vencer.
+- **Perfis `USER` e `ADMIN`.** Regras por rota (`/admin/**`) e por dado: um usuário comum só enxerga o que é dele (`403` ao tentar ler ou excluir outro; `404` ao mexer no telefone ou endereço alheio, como se não existisse).
+- **Proteção contra auto-promoção.** O campo `acesso` é somente leitura na API: mesmo que alguém envie `"acesso":"ADMIN"` no cadastro, ele é ignorado e o usuário nasce `USER`.
+- **Sessões que se invalidam sozinhas:** trocar a senha ou o e-mail derruba o token antigo. No e-mail, a API devolve um token novo e o cliente continua logado.
+- **Concorrência no saldo.** A conta usa bloqueio otimista (`@Version`): duas operações simultâneas na mesma conta, uma passa e a outra recebe `409`. O saldo nunca fica errado.
+- **Trava do último administrador.** Não é possível rebaixar nem excluir o único `ADMIN`, o que evitaria o sistema ficar sem gestão.
+- **Foto de perfil validada pelo conteúdo.** O tipo é detectado pelos bytes do arquivo, não pela extensão: um `.png` falso é recusado. Fica em tabela própria, para não pesar nas consultas do usuário.
+- **Senha nunca volta nas respostas** e é gravada com BCrypt. CORS liberado só para a origem do front.
+- **Erros padronizados** (`400`, `401`, `403`, `404`, `409`, `413`, `422`, `503`), com mensagens em português que o front exibe direto.
+- **Documentação viva:** todos os endpoints no Swagger, com botão de autenticação e as regras de cada rota.
+
+## Telas do front-end
+
+| Rota | Tela | Acesso |
+|---|---|---|
+| `/` | Site institucional (banco, patrimônio, experiência, conteúdo) e modal "Fale com um especialista" | Público |
+| `/patrimonio/:slug`, `/caderno`, `/caderno/:slug` | Páginas de serviço, lista e artigos do Caderno | Público |
+| `/login`, `/cadastro`, `/esqueci-senha` | Acesso à conta, cadastro em 3 passos e recuperação de senha | Público |
+| `/conta` | Painel: saldo, limite do cartão e últimas movimentações | Logado |
+| `/conta/movimentar` | Depósito e saque | Logado |
+| `/conta/extrato` | Extrato com filtros (depósito, saque, compra, venda) | Logado |
+| `/cambio` | Conversão de moedas | Logado |
+| `/acoes` | Cotação, compra e venda, carteira e histórico | Logado |
+| `/perfil` | Foto, nome, e-mail, telefone e senha | Logado |
+
+As telas de administração ainda não existem no front. As funções de admin são usadas pelo Swagger (seção 5).
+
+## Roteiro de demonstração
+
+Cerca de 7 minutos. **Antes de começar:** API e front no ar (seção 1), um usuário promovido a `ADMIN` (seção 6) e o `BRAPI_TOKEN` configurado.
+
+1. **Site público (1 min).** Abra `http://localhost:5173`, passe pelas seções e clique em **"Fale com um especialista"** na barra superior. Mostre o modal (e-mail e telefone, com validação) e envie um pedido.
+2. **Cadastro e login (1 min).** Abra uma conta pelo cadastro em 3 passos e entre. Mencione as regras: idade mínima, CPF e e-mail únicos.
+3. **Conta (1 min).** Em *Depósito e saque*, deposite R$ 5.000. No painel, mostre o saldo e o **limite do cartão de R$ 2.500** (50% do saldo). Abra o extrato.
+4. **Câmbio e ações (2 min).** Converta USD para BRL. Em *Ações*, consulte `PETR4`, **compre 10**, veja a carteira e o patrimônio, **venda** parte e mostre o histórico. O extrato agora também lista compras e vendas.
+5. **Perfil (1 min).** Em *Perfil*, envie uma **foto** (o avatar aparece no topo), altere o telefone e mostre a **troca de e-mail com confirmação por senha**, sem perder a sessão.
+6. **Administração e segurança (1 min).** No Swagger, entre como admin e mostre `GET /admin/usuarios` e `GET /admin/contatos` (o pedido do passo 1 aparece lá). Mostre que um usuário comum recebe **403** nessas rotas e tente rebaixar o único admin para ver o **409**.
+
+Para encerrar, aponte as [limitações conhecidas](#limitações-conhecidas-e-próximos-passos): mostrar o que ainda falta passa mais confiança do que escondê-lo.
+
+## Limitações conhecidas e próximos passos
+
+- **Chave do JWT fixa no código** (`JwtUtil`). Antes de qualquer deploy, deve vir de variável de ambiente: quem tiver a chave consegue forjar um token, inclusive de admin.
+- **`POST /contatos` é público e sem proteção contra spam** (sem limite de requisições nem captcha).
+- **Trocar a senha pelo perfil não pede a senha atual** (o e-mail pede). Vale incluir essa confirmação.
+- **"Esqueci minha senha" usa CPF + data de nascimento**, porque não há envio de e-mail. É menos seguro que um link por e-mail (CPF e nascimento não são segredos fortes); o limite de 5 tentativas reduz o risco, mas o fluxo com e-mail seria o ideal.
+- **Listagem de usuários sem paginação** e devolvendo a entidade completa (CPF, telefones, endereços). O ideal é um formato enxuto e paginado.
+- **Sem telas de administração no front.** Hoje o admin usa o Swagger.
+- **Perfil sem edição de endereço.** As rotas existem na API; falta a tela.
+- **Swagger público.** Em produção, desligue (seção 5).
+- **Primeiro admin criado por SQL.** Em produção, o ideal é um seed por variável de ambiente.
+- **Sem testes automatizados** além do teste de carga do contexto.
+- **Cotações sem cache.** A carteira consulta a brapi uma vez por ação possuída a cada abertura da tela.
+
+---
+
+## Documentação técnica
 
 ## 1. Como rodar
 
@@ -45,6 +151,14 @@ Precisa de Java 21 e de um PostgreSQL rodando em `localhost:5432` com o banco `B
 
 Nas duas opções, as tabelas são criadas automaticamente (`ddl-auto=update`). A porta 8080 precisa estar livre.
 
+> **Qual banco a aplicação usa?** Rodando pela IDE ou com `./mvnw spring-boot:run`, ela conecta em `localhost:5432` (veja `application.properties`). O Postgres do `docker compose` fica na porta **5433** e só é usado quando a API também sobe pelo Docker. São bancos diferentes, com dados diferentes: rode comandos SQL (como a promoção de admin) no banco que a sua aplicação realmente usa. Evite subir o `docker compose up` junto com a IDE, porque as duas APIs disputam a porta 8080.
+
+> **Banco já existente?** A coluna `acesso` (perfil do usuário) é `NOT NULL`, e o Hibernate não consegue criá-la sozinho numa tabela `usuario` que já tem linhas. Nesse caso, crie-a antes de subir a aplicação:
+> ```sql
+> ALTER TABLE usuario ADD COLUMN acesso varchar(10) NOT NULL DEFAULT 'USER';
+> ```
+> Em banco vazio isso não é necessário.
+
 ### Front-end (opcional)
 ```bash
 cd banco-mister
@@ -66,7 +180,7 @@ Abre em http://localhost:5173. O Vite encaminha `/api/*` para o backend.
 - Excluir a conta invalida o token na hora.
 - **Atenção no Postman:** use a aba *Headers* com o valor completo (`Bearer eyJ...`) **ou** a aba *Authorization → Bearer Token* com só o `eyJ...`. Misturar os dois gera `Bearer Bearer ...` e a API responde 401 "Token inválido ou expirado".
 
-Rotas públicas: `POST /usuario` e `POST /usuario/login`. Todas as outras exigem token.
+Rotas públicas: `POST /usuario`, `POST /usuario/login`, `POST /usuario/senha/redefinir` (esqueci minha senha), `POST /contatos` (pedido de contato do site) e a documentação (`/swagger-ui/**` e `/v3/api-docs/**`). Todas as outras exigem token. As rotas `/admin/**` exigem, além do token, o perfil `ADMIN`.
 
 | Situação do token | Resposta |
 |---|---|
@@ -74,8 +188,11 @@ Rotas públicas: `POST /usuario` e `POST /usuario/login`. Todas as outras exigem
 | Malformado, adulterado ou expirado | 401 "Token inválido ou expirado" |
 | Emitido antes da última troca de senha | 401 "Sessão expirada, faça login novamente" |
 | De um usuário já excluído | 401 "Usuário do token não existe mais" |
+| Válido, mas sem o perfil exigido (usuário comum em `/admin/**`) | 403 |
 
-**Cada usuário só acessa os próprios dados.** Tentar consultar ou excluir outro usuário dá **403**. Tentar alterar telefone ou endereço de outra pessoa dá **404** (como se não existisse).
+**Perfis de acesso.** Todo usuário nasce `USER`. O perfil `ADMIN` só pode ser concedido por outro admin ou direto no banco (seção 6); o campo `acesso` enviado no cadastro é ignorado. O perfil é lido do banco a cada requisição, então promover ou rebaixar vale na hora, sem precisar de novo login.
+
+**Um usuário comum só acessa os próprios dados.** Tentar consultar ou excluir outro usuário dá **403**. Tentar alterar telefone ou endereço de outra pessoa dá **404** (como se não existisse). O `ADMIN` pode consultar e excluir qualquer usuário.
 
 ### Formato dos erros
 Erros tratados voltam como:
@@ -93,17 +210,25 @@ Erros tratados voltam como:
 |---|---|---|---|
 | POST | `/usuario` | body JSON | Cadastra usuário e cria a conta (saldo 0, limite 0). Público. |
 | POST | `/usuario/login` | body `{email, senha}` | Retorna `Bearer <jwt>`. Público. |
-| GET | `/usuario/{id}` | id na URL | Dados do próprio usuário (id de outro → 403) |
+| POST | `/usuario/senha/redefinir` | body `{email, cpf, dataDeNascimento, senha}` | "Esqueci minha senha". Confirma CPF e data de nascimento e define a senha nova. Público. |
+| GET | `/usuario/me` | — | Dados do usuário do token, incluindo o `acesso` (`USER` ou `ADMIN`). Use no front para decidir o que exibir. |
+| GET | `/usuario/{id}` | id na URL | Dados do próprio usuário (id de outro → 403, exceto `ADMIN`) |
 | PATCH | `/usuario` | body JSON parcial | Atualiza o próprio usuário (identificado pelo token) |
+| PATCH | `/usuario/email` | body `{email, senha}` | Troca o e-mail. Exige a **senha atual** e devolve um novo `Bearer <jwt>` |
+| PUT | `/usuario/foto` | multipart, campo `arquivo` | Envia a foto de perfil (JPG, PNG ou WebP, até 5 MB) |
+| GET | `/usuario/foto` | — | Devolve a imagem (bytes). **204** se o usuário não tem foto |
+| DELETE | `/usuario/foto` | — | Remove a foto de perfil |
 | POST | `/usuario/telefone` | body JSON | Adiciona telefone ao próprio usuário |
 | PATCH | `/usuario/telefone?id={idTelefone}` | body JSON parcial | Atualiza um telefone do próprio usuário |
 | POST | `/usuario/endereco` | body JSON | Adiciona endereço ao próprio usuário |
 | PATCH | `/usuario/endereco?id={idEndereco}` | body JSON parcial | Atualiza um endereço do próprio usuário |
-| DELETE | `/usuario/{email}` | e-mail na URL | Exclui a própria conta (e-mail de outro → 403) |
+| DELETE | `/usuario/{email}` | e-mail na URL | Exclui a própria conta (e-mail de outro → 403, exceto `ADMIN`) |
 
-> Não existe rota para listar todos os usuários.
+> A listagem de todos os usuários existe apenas para administradores, em `GET /admin/usuarios` (seção 3.5).
 >
 > No JSON do usuário, o identificador vem como `"Id"` (com I maiúsculo). Em telefone, endereço, extrato e negociações é `"id"`.
+>
+> O campo `acesso` aparece nas respostas, mas é **somente leitura**: se vier no corpo de um cadastro ou de um PATCH, é ignorado.
 
 **Dica:** um PATCH `/usuario` com body `{}` não altera nada e devolve os dados do usuário logado, incluindo o `Id` e os ids de telefones e endereços.
 
@@ -136,9 +261,29 @@ Erros tratados voltam como:
 - Telefone e endereço **não** são alterados por aqui — use as rotas próprias.
 - Depois de trocar a senha, os tokens antigos deixam de valer (401).
 
+**POST `/usuario/senha/redefinir`** (esqueci minha senha, público)
+- Body: `{ "email": "...", "cpf": "...", "dataDeNascimento": "1990-03-15T00:00:00", "senha": "nova-senha" }`. O CPF pode vir com ou sem máscara.
+- Como o projeto não envia e-mail, a identidade é confirmada por **CPF + data de nascimento**. Se baterem com o cadastro, a senha é trocada e **os tokens antigos deixam de valer**. Responde **204**.
+- Qualquer falha de validação (e-mail inexistente, CPF ou data errados) devolve **a mesma mensagem 400** "Não foi possível validar os dados informados", para não revelar se o e-mail está cadastrado.
+- **Limite de tentativas:** depois de 5 erros para o mesmo e-mail, a rota responde **429** por 15 minutos, mesmo com dados certos. O controle fica em memória: zera ao reiniciar a API e vale por instância.
+- Senha nova com menos de 6 caracteres → 400.
+
+**PATCH `/usuario/email`**
+- Body: `{ "email": "novo@email.com", "senha": "senha-atual" }`. Senha errada → **403** "Senha incorreta".
+- E-mail inválido → 400. Igual ao atual → 400. Já cadastrado → **409**.
+- O e-mail é o "assunto" do token, então o token antigo **deixa de valer** na hora. A resposta é um texto `Bearer <jwt>` novo, que o cliente deve guardar para continuar logado (o front faz isso sozinho).
+
+**Foto de perfil** (`/usuario/foto`)
+- Aceita **JPG, PNG e WebP** de até **5 MB**. O tipo é conferido pelo **conteúdo** do arquivo, não pela extensão: um `.png` falso → 400 "Formato inválido"; acima de 5 MB → **413**.
+- Enviar outra foto substitui a anterior. A foto é apagada junto com a conta.
+- A imagem fica numa tabela própria (`foto_usuario`), para não pesar nas consultas do usuário.
+- `GET /usuario/foto` exige token, então o front baixa o arquivo pelo cliente HTTP (não funciona direto num `<img src>`).
+
 **DELETE `/usuario/{email}`**
-- Só aceita o e-mail do próprio usuário → senão 403.
+- Usuário comum só pode informar o próprio e-mail → senão 403. O `ADMIN` pode informar o de qualquer um (e-mail inexistente → 404).
+- O e-mail vai **no caminho** da URL (`DELETE /usuario/fulano@mister.com`), não como parâmetro depois do `?`.
 - Apaga tudo: usuário, telefones, endereços, conta, extrato e negociações. Responde **204**.
+- Não é possível excluir o **último `ADMIN`** (nem a própria conta, se for o único) → **409** "Não é possível remover o último administrador".
 
 **Telefone e endereço — exemplos de body** (um objeto, sem colchetes)
 ```json
@@ -260,6 +405,35 @@ Compra e venda também aparecem no extrato da conta (`/conta/extrato`) e no hist
 
 Fora do horário da B3, a brapi devolve o preço de fechamento.
 
+### 3.5 Administração — `/admin` (somente `ADMIN`)
+
+| Método | Rota | Parâmetros | Descrição |
+|---|---|---|---|
+| GET | `/admin/usuarios` | — | Lista todos os usuários |
+| PATCH | `/admin/usuario/{id}/acesso?acesso=ADMIN` | `id` na URL, `acesso` na query (`USER` ou `ADMIN`) | Promove ou rebaixa um usuário |
+| GET | `/admin/contatos` | — | Pedidos de contato do site ("Fale com um especialista"), do mais recente ao mais antigo |
+
+**Regras**
+- Sem token → 401. Token de usuário comum → **403**.
+- `acesso` com valor diferente de `USER`/`ADMIN` → 400. Id inexistente → 404.
+- Rebaixar o **último `ADMIN`** → **409** "Não é possível remover o último administrador". O mesmo vale para excluí-lo (`DELETE /usuario/{email}`).
+- Com dois ou mais admins, é possível rebaixar ou excluir um deles normalmente.
+- Além disso, o `ADMIN` consulta (`GET /usuario/{id}`) e exclui (`DELETE /usuario/{email}`) qualquer usuário.
+
+> A listagem devolve a entidade completa (inclui CPF, telefones e endereços) e não tem paginação. O formato pode mudar.
+
+### 3.6 Contato — `/contatos` (público)
+
+| Método | Rota | Body | Descrição |
+|---|---|---|---|
+| POST | `/contatos` | `{ "email": "voce@email.com", "telefone": "(11) 98765-4321" }` | Registra o pedido do modal "Fale com um especialista". Responde **201** |
+
+- Rota **pública**, sem token. O front não envia token aqui (o back responde 401 a qualquer token inválido, mesmo em rota pública).
+- E-mail inválido → 400. Telefone sem 10 ou 11 dígitos (DDD + número) → 400. O telefone é gravado só com dígitos.
+- Só `email` e `telefone` valem: `id` e data do pedido são sempre definidos pelo servidor.
+- Os pedidos são lidos por um `ADMIN` em `GET /admin/contatos`.
+- Não há limite de requisições nem captcha. Antes de expor na internet, vale proteger a rota contra spam.
+
 ---
 
 ## 4. Roteiro de testes sugerido
@@ -301,4 +475,66 @@ Fora do horário da B3, a brapi devolve o preço de fechamento.
 | Endereço com CEP `58.899-240` (10 caracteres) | 400 |
 | Header `Authorization: Bearer Bearer ...` | 401 |
 | Token antigo depois de trocar a senha | 401 |
+| `POST /usuario/senha/redefinir` com CPF ou data errados, ou e-mail inexistente | 400, sempre a mesma mensagem |
+| `POST /usuario/senha/redefinir` com dados certos | 204, e o login com a senha nova funciona |
+| 6ª tentativa em `/usuario/senha/redefinir` para o mesmo e-mail, depois de 5 erros | 429 |
 | Vários saques simultâneos na mesma conta | alguns 200, o resto 409 (nunca 500) |
+
+### Perfis e administração
+
+| Caso | Esperado |
+|---|---|
+| `GET /usuario/me` com usuário comum | 200, `"acesso": "USER"` |
+| `GET /usuario/me` com admin | 200, `"acesso": "ADMIN"` |
+| `GET /admin/usuarios` sem token | 401 |
+| `GET /admin/usuarios` com usuário comum | 403 |
+| `GET /admin/usuarios` com admin | 200 e a lista |
+| `POST /usuario` com `"acesso": "ADMIN"` no corpo | 200, mas o usuário fica `USER` (confira no banco) |
+| `PATCH /admin/usuario/{id}/acesso?acesso=ADMIN` com admin | 200 e o usuário passa a ser admin |
+| Mesma rota com usuário comum | 403 |
+| Rebaixar ou excluir o **único** admin | 409, e ele continua `ADMIN` no banco |
+| Rebaixar um admin havendo outro | 200 |
+| Admin consultando `GET /usuario/{id}` de outro usuário | 200 |
+| Admin excluindo outro usuário (`DELETE /usuario/{email}`) | 204 |
+| `DELETE /usuario?email=...` (e-mail como query, rota errada) | 404 (o e-mail vai no caminho) |
+| `POST /contatos` com e-mail e telefone válidos, sem token | 201 |
+| `POST /contatos` com e-mail inválido ou telefone curto | 400 |
+| `GET /admin/contatos` com usuário comum / admin | 403 / 200 |
+| `PATCH /usuario/email` com senha errada | 403 |
+| `PATCH /usuario/email` com e-mail já cadastrado | 409 |
+| `PATCH /usuario/email` válido | 200 com token novo; o token antigo passa a dar 401 |
+| `PUT /usuario/foto` com PNG válido | 204, e `GET /usuario/foto` devolve a mesma imagem |
+| `PUT /usuario/foto` com arquivo que não é imagem (mesmo com extensão `.png`) | 400 |
+| `PUT /usuario/foto` com mais de 5 MB | 413 |
+| `GET /usuario/foto` sem foto cadastrada | 204 |
+
+---
+
+## 5. Documentação interativa (Swagger)
+
+Com a API no ar, abra **http://localhost:8080/swagger-ui/index.html**. O JSON da especificação (OpenAPI) fica em `http://localhost:8080/v3/api-docs`, útil para gerar clientes no front.
+
+Para testar rotas protegidas:
+1. Execute `POST /usuario/login` e copie o token **sem** o prefixo `Bearer `.
+2. Clique em **Authorize**, cole o token e confirme. Daí em diante, o Swagger envia o header `Authorization` sozinho.
+
+As rotas públicas (`POST /usuario` e `POST /usuario/login`) aparecem sem cadeado. O corpo do login mostra o modelo inteiro de `Usuario`, mas só `email` e `senha` são usados.
+
+> **Em produção**, desligue a documentação com `springdoc.swagger-ui.enabled=false` e `springdoc.api-docs.enabled=false` no `application.properties`, porque as rotas dela são públicas.
+
+---
+
+## 6. Criando o primeiro administrador
+
+Não existe rota pública para virar admin, de propósito. O primeiro `ADMIN` é criado direto no banco; os demais podem ser promovidos por ele em `PATCH /admin/usuario/{id}/acesso`.
+
+1. Cadastre o usuário normalmente (`POST /usuario`), para a senha ser gravada com hash e a conta ser criada.
+2. Conecte-se **ao banco que a aplicação usa** (veja o aviso da seção 1) e rode:
+   ```sql
+   UPDATE usuario SET acesso = 'ADMIN' WHERE email = 'seu@email.com';
+   SELECT id, email, acesso FROM usuario WHERE acesso = 'ADMIN';
+   ```
+   O `SELECT` deve mostrar a linha com `ADMIN`. Se o `UPDATE` responder `UPDATE 0`, o e-mail não existe nesse banco.
+3. Não precisa reiniciar nem fazer novo login: o perfil é lido do banco a cada requisição.
+
+Via Docker, o `psql` do container é `docker compose exec db psql -U <DB_USERNAME> -d BANCO_MISTER`. Se o banco for o local da porta 5432, use um cliente com conexão TCP (DBeaver, ou `psql -h localhost -p 5432 -U <DB_USERNAME> -d BANCO_MISTER`).

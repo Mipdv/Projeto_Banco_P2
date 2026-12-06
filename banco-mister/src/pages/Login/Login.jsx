@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthLayout from '../../components/auth/AuthLayout'
 import { Field } from '../../components/auth/Field'
 import SubmitButton from '../../components/auth/SubmitButton'
@@ -11,6 +11,7 @@ import { emailValido } from '../../utils/formatters'
 export default function Login() {
   const { entrar } = useAuth()
   const navigate = useNavigate()
+  const aviso = useLocation().state?.aviso
   const [form, setForm] = useState({ email: '', senha: '' })
   const [erros, setErros] = useState({})
   const [mostrar, setMostrar] = useState(false)
@@ -63,6 +64,7 @@ export default function Login() {
       <h1>Bem-vindo de volta.</h1>
       <p className="auth__lead" style={{ marginBottom: 32 }}>Entre com seus dados para continuar de onde parou.</p>
 
+      {aviso && <p role="status" className="notice" style={{ marginTop: 0, marginBottom: 24 }}>{aviso}</p>}
       <form onSubmit={enviar} noValidate>
         <div style={{ display: 'grid', gap: 28 }}>
           <Field
@@ -81,7 +83,7 @@ export default function Login() {
             }
           />
         </div>
-        <div style={{ display: 'grid' }}><a href="#esqueci" className="auth__small-link">Esqueci minha senha</a></div>
+        <div style={{ display: 'grid' }}><Link to="/esqueci-senha" className="auth__small-link">Esqueci minha senha</Link></div>
         <SubmitButton loading={enviando}>Acessar minha conta</SubmitButton>
         {erroGeral && <p role="alert" className="auth__alert">{erroGeral}</p>}
       </form>
