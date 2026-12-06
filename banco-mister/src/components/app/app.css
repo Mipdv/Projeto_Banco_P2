@@ -83,7 +83,7 @@
   .app__bar { flex-wrap: wrap; gap: 0 16px; padding-top: 12px; }
   .app__nav { order: 3; width: 100%; overflow-x: auto; gap: 24px; margin: 0; }
   .app__user { margin-left: auto; }
-  .app__user-mail { display: none; }
+  .app__user-mail { max-width: 120px; }
   .app__main { padding: 36px 0 64px; }
   .two-col, .shortcuts, .stats { grid-template-columns: 1fr; }
   .two-col { gap: 32px; }

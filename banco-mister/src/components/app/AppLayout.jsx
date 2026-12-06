@@ -15,6 +15,8 @@ const LINKS = [
 export default function AppLayout() {
   const { usuario, sair } = useAuth()
   const navigate = useNavigate()
+  // Mostra primeiro e último nome. Só cai no e-mail se o nome não puder ser carregado.
+  const exibicao = usuario?.nomeCurto || (usuario?.carregandoPerfil ? '' : usuario?.email)
 
   function aoSair() {
     sair()
@@ -30,7 +32,7 @@ export default function AppLayout() {
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} end={l.end}>{l.label}</NavLink>)}
           </nav>
           <div className="app__user">
-            {usuario?.email && <span className="app__user-mail" title={usuario.email}>{usuario.email}</span>}
+            {exibicao && <span className="app__user-mail" title={usuario.nome || usuario.email}>{exibicao}</span>}
             <button type="button" className="app__logout" onClick={aoSair}><Logout /> Sair</button>
           </div>
         </div>

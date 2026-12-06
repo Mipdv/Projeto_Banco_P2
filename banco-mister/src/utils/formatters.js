@@ -48,3 +48,10 @@ export function mensagemErro(err, padrao = 'Não foi possível concluir agora. T
   if (!err?.response && err?.message) return err.message
   return padrao
 }
+
+// "Karen Eduarda Silva Ferreira" -> "Karen Ferreira" (primeiro e último nome)
+export function nomeCurto(nome = '') {
+  const partes = String(nome).trim().split(/\s+/).filter(Boolean)
+  if (partes.length <= 1) return partes[0] || ''
+  return `${partes[0]} ${partes[partes.length - 1]}`
+}
