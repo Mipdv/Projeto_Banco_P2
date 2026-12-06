@@ -10,7 +10,10 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -108,5 +111,46 @@ public class UsuarioController {
     @GetMapping("/me")
     ResponseEntity<Usuario> retornaUsuario(@Parameter(hidden = true) @RequestHeader("Authorization") String token){
         return ResponseEntity.ok(bancoService.usuarioLogado(token));
+    }
+
+    @Operation(summary = "Redefinir senha (esqueci minha senha)", description = "Rota pública. Envie `email`, `cpf`, `dataDeNascimento` (ex.: 1990-03-15T00:00:00) e `senha` (nova, mínimo 6 caracteres). Se CPF e data baterem com o cadastro, a senha é trocada e os tokens antigos deixam de valer. Qualquer falha de validação devolve a mesma mensagem 400 (não revela se o e-mail existe). Após 5 tentativas erradas por e-mail, bloqueia por 15 minutos (429).")
+    @SecurityRequirements
+    @PostMapping("/senha/redefinir")
+    ResponseEntity<Void> redefineSenha(@RequestBody Usuario dados){
+        bancoService.redefinirSenha(dados);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Alterar e-mail", description = "Exige a senha atual. Envie `email` (novo) e `senha` (atual). Devolve um novo `Bearer <token>`: o token antigo deixa de valer. 403 se a senha estiver errada, 409 se o e-mail já existir.")
+    @PatchMapping("/email")
+    public String alteraEmail(@RequestBody Usuario dados,
+                              @Parameter(hidden = true) @RequestHeader("Authorization") String token){
+        return bancoService.alterarEmail(token, dados);
+    }
+
+    @Operation(summary = "Enviar foto de perfil", description = "Multipart com o campo `arquivo`. JPG, PNG ou WebP, até 5 MB. Substitui a foto anterior.")
+    @PutMapping(value = "/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<Void> enviaFoto(@RequestParam("arquivo") MultipartFile arquivo,
+                                   @Parameter(hidden = true) @RequestHeader("Authorization") String token){
+        bancoService.salvarFoto(token, arquivo);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Baixar foto de perfil", description = "Devolve a imagem (bytes). 204 se o usuário ainda não tem foto.")
+    @GetMapping("/foto")
+    ResponseEntity<byte[]> buscaFoto(@Parameter(hidden = true) @RequestHeader("Authorization") String token){
+        return bancoService.buscarFoto(token)
+                .map(foto -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(foto.getTipo()))
+                        .cacheControl(CacheControl.noCache().cachePrivate())
+                        .body(foto.getDados()))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @Operation(summary = "Remover foto de perfil")
+    @DeleteMapping("/foto")
+    ResponseEntity<Void> removeFoto(@Parameter(hidden = true) @RequestHeader("Authorization") String token){
+        bancoService.removerFoto(token);
+        return ResponseEntity.noContent().build();
     }
 }

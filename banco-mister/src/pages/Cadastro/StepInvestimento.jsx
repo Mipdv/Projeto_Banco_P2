@@ -76,7 +76,7 @@ export default function StepInvestimento({ dados, investimento, setInvestimento,
         </div>
         {erro && <p role="alert" className="auth__alert">{erro}</p>}
         <p className="auth__note">
-          Ao clicar em concluir, você concorda com nossos termos de privacidade. Enviaremos uma confirmação no seu e-mail cadastrado e um assessor exclusivo entrará em contato em até 24 horas úteis.
+          Ao clicar em concluir, você concorda com nossos termos de privacidade e um assessor exclusivo entrará em contato em até 24 horas úteis.
         </p>
       </form>
     </>

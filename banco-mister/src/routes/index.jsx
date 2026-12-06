@@ -5,11 +5,13 @@ import PrivateRoute from './PrivateRoute'
 import Home from '../pages/Home/Home'
 import Login from '../pages/Login/Login'
 import Cadastro from '../pages/Cadastro/Cadastro'
+import EsqueciSenha from '../pages/EsqueciSenha/EsqueciSenha'
 import Painel from '../pages/Conta/Painel'
 import Movimentar from '../pages/Conta/Movimentar'
 import Extrato from '../pages/Conta/Extrato'
 import Cambio from '../pages/Cambio/Cambio'
 import Acoes from '../pages/Acoes/Acoes'
+import Perfil from '../pages/Perfil/Perfil'
 import Servico from '../pages/Patrimonio/Servico'
 import CadernoLista from '../pages/Caderno/Caderno'
 import Artigo from '../pages/Caderno/Artigo'
@@ -24,6 +26,7 @@ export default function AppRoutes() {
       {/* Telas de acesso: layout próprio, sem header/footer do site */}
       <Route path="/login" element={<Login />} />
       <Route path="/cadastro" element={<Cadastro />} />
+      <Route path="/esqueci-senha" element={<EsqueciSenha />} />
 
       {/* Área do cliente: exige login e usa o AppLayout (menu da conta) */}
       <Route element={<PrivateRoute />}>
@@ -33,6 +36,7 @@ export default function AppRoutes() {
           <Route path="/conta/extrato" element={<Extrato />} />
           <Route path="/cambio" element={<Cambio />} />
           <Route path="/acoes" element={<Acoes />} />
+          <Route path="/perfil" element={<Perfil />} />
         </Route>
       </Route>
 

@@ -57,7 +57,17 @@ p { margin: 0; line-height: 1.7; }
 .logo__img { height: 30px; width: auto; display: block; }
 .logo__text { font: 600 11px var(--sans); letter-spacing: .3em; text-transform: uppercase; }
 .topbar { background: var(--navy-deep); color: #c9d3da; text-align: center; font-size: 11px; padding: 9px 16px; letter-spacing: .04em; }
-.topbar a { color: var(--gold); text-decoration: underline; }
+.topbar a, .topbar .linklike { color: var(--gold); text-decoration: underline; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; cursor: pointer; }
+
+/* ===== Modal (dialog nativo) ===== */
+.modal { border: 0; padding: 0; background: var(--paper); color: var(--navy); width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 24px 60px rgba(10, 28, 43, .35); }
+.modal::backdrop { background: rgba(10, 28, 43, .6); }
+.modal__box { position: relative; padding: 40px 36px 36px; }
+.modal__close { position: absolute; top: 12px; right: 14px; background: none; border: 0; font-size: 28px; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px 8px; }
+.modal__close:hover { color: var(--navy); }
+.modal__title { font-size: 28px; margin: 0 0 12px; padding-right: 28px; }
+.modal__lead { font-size: 14px; color: var(--muted); line-height: 1.6; margin: 0; }
 .header { background: var(--cream); border-bottom: 1px solid rgba(15, 38, 56, .1); position: sticky; top: 0; z-index: 10; }
 .header__inner { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 24px; }
 .header__nav { display: flex; gap: 32px; font-size: 12px; }

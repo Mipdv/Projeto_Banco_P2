@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers("/usuario/login").permitAll() // Permite acesso ao endpoint de login sem autenticação
                         .requestMatchers(HttpMethod.GET, "/auth").permitAll()// Permite acesso ao endpoint GET /auth sem autenticação
                         .requestMatchers(HttpMethod.POST, "/usuario").permitAll() // Permite acesso ao endpoint POST /usuario sem autenticação
+                        .requestMatchers(HttpMethod.POST, "/usuario/senha/redefinir").permitAll() // "Esqueci minha senha" (sem login)
+                        .requestMatchers(HttpMethod.POST, "/contatos").permitAll() // Modal "Fale com um especialista" (site público)
                         .requestMatchers("/usuario/**").authenticated() // Requer autenticação para qualquer endpoint que comece com /usuario/
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated() // Requer autenticação para todas as outras requisições

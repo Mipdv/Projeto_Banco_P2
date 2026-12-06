@@ -2,6 +2,8 @@ package com.controller;
 
 import com.business.Acesso;
 import com.business.BancoService;
+import com.business.ContatoService;
+import com.infrastructure.entity.Contato;
 import com.infrastructure.entity.Usuario;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,6 +21,7 @@ import java.util.List;
 public class AdminController {
 
     private final BancoService bancoService;
+    private final ContatoService contatoService;
 
     @Operation(summary = "Listar todos os usuários")
     @GetMapping("/usuarios")
@@ -30,5 +33,11 @@ public class AdminController {
     @PatchMapping("/usuario/{id}/acesso")
     ResponseEntity<Usuario> alteraAcesso(@PathVariable Long id, @RequestParam Acesso acesso) {
         return ResponseEntity.ok(bancoService.alterarAcesso(id, acesso));
+    }
+
+    @Operation(summary = "Listar pedidos de contato", description = "Pedidos feitos no modal 'Fale com um especialista', do mais recente ao mais antigo.")
+    @GetMapping("/contatos")
+    ResponseEntity<List<Contato>> listaContatos() {
+        return ResponseEntity.ok(contatoService.listarTodos());
     }
 }

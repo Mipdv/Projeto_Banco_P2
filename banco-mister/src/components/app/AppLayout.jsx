@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import Logo from '../Logo'
+import Avatar from './Avatar'
 import { Logout } from '../icons'
 import { useAuth } from '../../contexts/AuthContext'
 import './app.css'
@@ -10,6 +11,7 @@ const LINKS = [
   { to: '/conta/extrato', label: 'Extrato' },
   { to: '/cambio', label: 'Câmbio' },
   { to: '/acoes', label: 'Ações' },
+  { to: '/perfil', label: 'Perfil' },
 ]
 
 export default function AppLayout() {
@@ -32,7 +34,10 @@ export default function AppLayout() {
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} end={l.end}>{l.label}</NavLink>)}
           </nav>
           <div className="app__user">
-            {exibicao && <span className="app__user-mail" title={usuario.nome || usuario.email}>{exibicao}</span>}
+            <Link to="/perfil" className="app__user-link" aria-label="Meu perfil">
+              <Avatar nome={usuario?.nome} fotoUrl={usuario?.fotoUrl} tamanho={32} />
+              {exibicao && <span className="app__user-mail" title={usuario.nome || usuario.email}>{exibicao}</span>}
+            </Link>
             <button type="button" className="app__logout" onClick={aoSair}><Logout /> Sair</button>
           </div>
         </div>
