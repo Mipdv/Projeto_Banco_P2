@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom'
+import { useEspecialista } from '../../contexts/EspecialistaContext'
 
 export default function Hero() {
+  const { abrirEspecialista } = useEspecialista()
   return (
     <section className="hero">
       <div className="container hero__grid">
@@ -15,7 +16,7 @@ export default function Hero() {
             Uma casa financeira para quem prefere conversar antes de decidir. Estratégia, liquidez e presença em cada movimento.
           </p>
           <div className="hero__cta">
-            <Link to="/cadastro" className="btn btn--gold">Começar uma conversa <span aria-hidden="true">›</span></Link>
+            <button type="button" className="btn btn--gold" onClick={abrirEspecialista}>Começar uma conversa <span aria-hidden="true">›</span></button>
             <a href="#banco" className="hero__more"><span className="line" /> Conheça o Mister</a>
           </div>
         </div>

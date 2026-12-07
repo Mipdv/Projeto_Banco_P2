@@ -37,3 +37,13 @@ As rotas da área do cliente ficam dentro de `PrivateRoute`. O token JWT expira 
 **Fale com um especialista:** o link da barra superior do site abre um modal (e-mail e telefone) que envia `POST /contatos`, rota pública. Por isso `/contatos` está em `ROTAS_PUBLICAS` no `httpClient.js`.
 
 **E-mail e senha:** trocar o e-mail devolve um token novo, que o `AuthContext.trocarToken` guarda para a sessão continuar. Trocar a senha invalida o token: o perfil desconecta o cliente e leva ao login com um aviso.
+
+## Perfil, administração e contato
+
+| Rota / ação | O que faz | Endpoint |
+|---|---|---|
+| `/perfil` (Endereço) | Cadastra ou edita o endereço principal | `POST` / `PATCH /usuario/endereco?id=` |
+| `/perfil` (Excluir conta) | Exclui a própria conta, com confirmação pelo e-mail | `DELETE /usuario/{email}` |
+| `/admin` (Usuários) | Lista usuários e altera o acesso (USER/ADMIN). Só ADMIN | `GET /admin/usuarios`, `PATCH /admin/usuario/{id}/acesso?acesso=` |
+| `/admin` (Pedidos de contato) | Lista os pedidos do modal "Fale com um especialista". Só ADMIN | `GET /admin/contatos` |
+| Modal "Fale com um especialista" | Abre pela barra do topo, pelo botão "Começar uma conversa" e pelo "Contato" do rodapé | `POST /contatos` |

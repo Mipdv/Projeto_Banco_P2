@@ -2,11 +2,11 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import PageHead from '../../components/app/PageHead'
 import Avatar from '../../components/app/Avatar'
-import { Field } from '../../components/auth/Field'
+import { Field, SelectField } from '../../components/auth/Field'
 import SubmitButton from '../../components/auth/SubmitButton'
 import { useAuth } from '../../contexts/AuthContext'
 import { usuarioApi } from '../../api/usuarioApi'
-import { celularValido, emailValido, formatData, maskCelular, maskCpf, mensagemErro, somenteDigitos } from '../../utils/formatters'
+import { celularValido, emailValido, formatData, maskCelular, maskCep, maskCpf, mensagemErro, somenteDigitos } from '../../utils/formatters'
 
 const FOTO_TIPOS = ['image/jpeg', 'image/png', 'image/webp']
 const FOTO_MAX = 5 * 1024 * 1024 // mesmo limite do back-end (5 MB)
@@ -215,6 +215,109 @@ function Senha({ sair }) {
   )
 }
 
+const UFS = ['Selecione', 'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
+
+function Endereco({ dados, recarregarPerfil }) {
+  const atual = dados.endereco?.[0] // o perfil edita o endereço principal
+  const [form, setForm] = useState({
+    cep: atual?.cep || '',
+    rua: atual?.rua || '',
+    numero: atual?.numero != null ? String(atual.numero) : '',
+    complemento: atual?.complemento || '',
+    cidade: atual?.cidade || '',
+    estado: atual?.estado || 'Selecione',
+  })
+  const [erros, setErros] = useState({})
+  const { enviando, erro, sucesso, executar } = useSalvar()
+  const set = (campo, mask = (v) => v) => (e) => setForm({ ...form, [campo]: mask(e.target.value) })
+
+  async function salvar(e) {
+    e.preventDefault()
+    const novos = {}
+    if (somenteDigitos(form.cep).length !== 8) novos.cep = 'Informe um CEP com 8 dígitos.'
+    if (form.rua.trim().length < 2) novos.rua = 'Informe a rua.'
+    if (!form.numero || Number(form.numero) < 1) novos.numero = 'Informe o número.'
+    if (form.cidade.trim().length < 2) novos.cidade = 'Informe a cidade.'
+    if (form.estado === 'Selecione') novos.estado = 'Escolha o estado.'
+    setErros(novos)
+    if (Object.keys(novos).length) return
+    const endereco = {
+      cep: form.cep,
+      rua: form.rua.trim(),
+      numero: Number(form.numero),
+      complemento: form.complemento.trim(),
+      cidade: form.cidade.trim(),
+      estado: form.estado,
+    }
+    const ok = await executar(
+      () => (atual ? usuarioApi.atualizarEndereco(atual.id, endereco) : usuarioApi.cadastrarEndereco(endereco)),
+      'Endereço salvo.',
+    )
+    if (ok) await recarregarPerfil()
+  }
+
+  return (
+    <Secao titulo="Endereço" texto="Usado para correspondências e para o seu especialista.">
+      <form onSubmit={salvar} noValidate>
+        <div className="stack" style={{ marginTop: 24 }}>
+          <div className="perfil__duo">
+            <Field label="CEP" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" value={form.cep} error={erros.cep} onChange={set('cep', maskCep)} />
+            <Field label="Número" inputMode="numeric" autoComplete="off" value={form.numero} error={erros.numero} onChange={set('numero', (v) => v.replace(/\D/g, '').slice(0, 9))} />
+          </div>
+          <Field label="Rua" autoComplete="address-line1" value={form.rua} error={erros.rua} onChange={set('rua')} />
+          <Field label="Complemento (opcional)" maxLength={10} placeholder="Ex.: apto 2" value={form.complemento} onChange={set('complemento')} />
+          <div className="perfil__duo">
+            <Field label="Cidade" autoComplete="address-level2" maxLength={150} value={form.cidade} error={erros.cidade} onChange={set('cidade')} />
+            <div>
+              <SelectField label="Estado" options={UFS} value={form.estado} onChange={set('estado')} />
+              {erros.estado && <p className="field__error" role="alert">{erros.estado}</p>}
+            </div>
+          </div>
+          <SubmitButton loading={enviando} loadingText="Salvando…">{atual ? 'Salvar endereço' : 'Adicionar endereço'}</SubmitButton>
+        </div>
+        <Mensagens erro={erro} sucesso={sucesso} />
+      </form>
+    </Secao>
+  )
+}
+
+function ExcluirConta({ dados, sair }) {
+  const navigate = useNavigate()
+  const [aberto, setAberto] = useState(false)
+  const [email, setEmail] = useState('')
+  const { enviando, erro, executar } = useSalvar()
+  const confere = email.trim().toLowerCase() === (dados.email || '').toLowerCase()
+
+  async function excluir(e) {
+    e.preventDefault()
+    if (!confere) return
+    const ok = await executar(() => usuarioApi.excluirConta(dados.email))
+    if (ok) {
+      sair()
+      navigate('/login', { replace: true, state: { aviso: 'Sua conta foi excluída.' } })
+    }
+  }
+
+  return (
+    <Secao titulo="Excluir conta" texto="Remove o seu cadastro, a conta bancária, o extrato e a carteira de ações. Essa ação não pode ser desfeita.">
+      {!aberto ? (
+        <button type="button" className="btn btn--danger btn--sm" style={{ marginTop: 24 }} onClick={() => setAberto(true)}>Quero excluir a minha conta</button>
+      ) : (
+        <form onSubmit={excluir} noValidate>
+          <div className="stack" style={{ marginTop: 24 }}>
+            <Field label={`Digite ${dados.email} para confirmar`} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <div className="perfil__foto-acoes" style={{ justifyContent: 'flex-start' }}>
+              <button type="submit" className="btn btn--danger btn--sm" disabled={!confere || enviando}>{enviando ? 'Excluindo…' : 'Excluir definitivamente'}</button>
+              <button type="button" className="chip" disabled={enviando} onClick={() => { setAberto(false); setEmail('') }}>Cancelar</button>
+            </div>
+          </div>
+          {erro && <p role="alert" className="auth__alert">{erro}</p>}
+        </form>
+      )}
+    </Secao>
+  )
+}
+
 export default function Perfil() {
   const { usuario, sair, trocarToken, recarregarPerfil, recarregarFoto } = useAuth()
   const dados = usuario?.dados
@@ -232,7 +335,9 @@ export default function Perfil() {
             <DadosPessoais dados={dados} recarregarPerfil={recarregarPerfil} />
             <Email dados={dados} trocarToken={trocarToken} />
             <Telefone dados={dados} recarregarPerfil={recarregarPerfil} />
+            <Endereco dados={dados} recarregarPerfil={recarregarPerfil} />
             <Senha sair={sair} />
+            <ExcluirConta dados={dados} sair={sair} />
           </div>
         </div>
       )}
